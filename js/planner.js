@@ -534,6 +534,55 @@ Pocket.planner = (function () {
     setPick(data, date, blockKey, { draws: cur + 1 });
   }
 
+  // ---------- switching a season on by hand ----------
+  // data.overrides: [{ id, seasonId, from, until }]. `until` is the last day
+  // (inclusive); an empty `until` means "until I switch it off".
+
+  // Switch a season on from `from` to `until`. Any other switched-on season
+  // that overlaps is cut short (if it started earlier) or dropped, so only one applies.
+  function startOverride(data, seasonId, from, until) {
+    data.overrides = (data.overrides || []).filter(function (o) {
+      if (until && o.from > until) return true;
+      if (o.until && o.until < from) return true;
+      if (o.from < from) { o.until = D.addDays(from, -1); return true; }
+      return false;
+    });
+    var ov = { id: Pocket.store.uid("ov"), seasonId: seasonId, from: from, until: until || "" };
+    data.overrides.push(ov);
+    return ov;
+  }
+
+  // Switch it off from `date` on: the day before is its last day. If it
+  // hadn't started yet, it's removed.
+  function endOverride(data, id, date) {
+    data.overrides = (data.overrides || []).filter(function (o) {
+      if (o.id !== id) return true;
+      if (o.from >= date) return false;
+      o.until = D.addDays(date, -1);
+      return true;
+    });
+  }
+
+  function removeOverride(data, id) {
+    data.overrides = (data.overrides || []).filter(function (o) { return o.id !== id; });
+  }
+
+  // Switched-on seasons that are current or still to come on `date`, soonest first.
+  function overridesFrom(data, date) {
+    return (data.overrides || []).filter(function (o) { return !o.until || o.until >= date; })
+      .sort(function (a, b) { return a.from < b.from ? -1 : a.from > b.from ? 1 : 0; });
+  }
+
+  // The next day (within `days`, default a year) when the season changes. { date, season } or null.
+  function nextSeasonChange(data, date, days) {
+    var now = seasonFor(data, date).season;
+    for (var i = 1; i <= (days || 366); i++) {
+      var d = D.addDays(date, i), s = seasonFor(data, d).season;
+      if (s !== now) return { date: d, season: s };
+    }
+    return null;
+  }
+
   return {
     seasonFor: seasonFor, history: history, withEnergy: withEnergy,
     planDay: planDay, dayStatus: dayStatus, weekSummary: weekSummary,
@@ -542,6 +591,8 @@ Pocket.planner = (function () {
     removeBlock: removeBlock, restoreBlock: restoreBlock, removeItem: removeItem, restoreItems: restoreItems,
     addBlock: addBlock, moveBlock: moveBlock, switchAlt: switchAlt, swapItem: swapItem,
     setPick: setPick, drawAgain: drawAgain, specFor: specFor,
+    startOverride: startOverride, endOverride: endOverride, removeOverride: removeOverride,
+    overridesFrom: overridesFrom, nextSeasonChange: nextSeasonChange,
     _hash: hash
   };
 })();

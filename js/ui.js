@@ -97,9 +97,10 @@ Pocket.ui = (function () {
   }
 
   // dialog(title, body, actions) — actions: [{ label, primary, onclick }]; onclick returning false keeps it open.
-  function dialog(title, body, actions) {
+  // opts.wide: a wider dialog, for editors.
+  function dialog(title, body, actions, opts) {
     closeDialog();
-    var box = h("div", { class: "dialog", role: "dialog", "aria-modal": "true", "aria-label": title },
+    var box = h("div", { class: "dialog" + (opts && opts.wide ? " wide" : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
       h("h2", null, title),
       body,
       h("div", { class: "dialog-actions" }, (actions || [{ label: "Close" }]).map(function (a) {
@@ -201,9 +202,112 @@ Pocket.ui = (function () {
     return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
+  // ---------- screen layout (shared by every tab) ----------
+
+  // The title row at the top of a screen. `right` sits on the right (buttons, a toggle).
+  function screenHead(title, sub, right) {
+    return h("header", { class: "screen-head" },
+      h("div", null, h("h1", null, title), sub ? h("p", { class: "sub" }, sub) : null),
+      right ? h("div", { class: "screen-head-right" }, right) : null);
+  }
+
+  // Pill links under the title: items [{ id, label }], each going to #base/id.
+  function subtabs(items, current, base) {
+    return h("nav", { class: "subtabs", "aria-label": "Sections" }, items.map(function (it) {
+      var on = it.id === current;
+      return h("a", { class: "subtab" + (on ? " on" : ""), href: "#" + base + "/" + it.id, "aria-current": on ? "page" : null }, it.label);
+    }));
+  }
+
+  // A titled part of a screen. opts: { hint, right, id, class }
+  function section(title, opts) {
+    opts = opts || {};
+    var kids = Array.prototype.slice.call(arguments, 2);
+    return h("section", { class: "section" + (opts.class ? " " + opts.class : ""), id: opts.id || null },
+      title || opts.right ? h("div", { class: "section-head" },
+        h("div", null, title ? h("h2", null, title) : null, opts.hint ? h("p", { class: "hint" }, opts.hint) : null),
+        opts.right || null) : null,
+      kids);
+  }
+
+  // "Nothing here yet" with the resting mascot. Say what to do next.
+  function empty(message, action) {
+    return h("div", { class: "empty" }, Pocket.mascot.el("stretch"), h("div", null, h("p", null, message), action || null));
+  }
+
+  // ---------- small helpers for editors ----------
+
+  // Move list[i] up (-1) or down (+1) in place. Returns false at the ends.
+  function move(list, i, delta) {
+    var j = i + delta;
+    if (i < 0 || j < 0 || j >= list.length) return false;
+    var t = list[i]; list[i] = list[j]; list[j] = t;
+    return true;
+  }
+
+  // Textarea text → a list of non-empty lines, and back.
+  function toLines(text) { return String(text || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean); }
+  function fromLines(list) { return (list || []).join("\n"); }
+
+  // A text box that saves when you leave it or press Enter (not on every key,
+  // so the screen doesn't redraw under your cursor). attrs go on the <input>.
+  function input(value, onCommit, attrs) {
+    var el = h("input", Object.assign({ type: "text" }, attrs || {}));
+    el.value = value == null ? "" : value;
+    var last = el.value;
+    function commit() { if (el.value !== last) { last = el.value; onCommit(el.value); } }
+    el.addEventListener("change", commit);
+    el.addEventListener("keydown", function (e) { if (e.key === "Enter" && el.tagName === "INPUT") { e.preventDefault(); el.blur(); } });
+    return el;
+  }
+
+  // Up/down buttons for reordering a row. onMove(delta).
+  function orderButtons(i, count, onMove, label) {
+    return h("span", { class: "order-btns" },
+      h("button", { type: "button", class: "x-btn", title: "Move up", "aria-label": "Move " + (label || "") + " up", disabled: i === 0, onclick: function () { onMove(-1); } }, "↑"),
+      h("button", { type: "button", class: "x-btn", title: "Move down", "aria-label": "Move " + (label || "") + " down", disabled: i === count - 1, onclick: function () { onMove(1); } }, "↓"));
+  }
+
+  // Copy text to the clipboard. Resolves true if it worked.
+  function copyText(text) {
+    function fallback() {
+      var ta = h("textarea", { style: { position: "fixed", top: "-1000px", opacity: "0" } });
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      ta.remove();
+      return ok;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallback(); });
+    }
+    return Promise.resolve(fallback());
+  }
+
+  // Ask for a file and read it as text: onText(text, file).
+  function pickFile(accept, onText) {
+    var inp = h("input", { type: "file", accept: accept || "", style: { display: "none" } });
+    inp.addEventListener("change", function () {
+      var f = inp.files && inp.files[0];
+      inp.remove();
+      if (!f) return;
+      var r = new FileReader();
+      r.onload = function () { onText(String(r.result), f); };
+      r.onerror = function () { toast("That file couldn't be read."); };
+      r.readAsText(f);
+    });
+    document.body.appendChild(inp);
+    inp.click();
+  }
+
   return {
     h: h, link: link, safeUrl: safeUrl, checkbox: checkbox, menuButton: menuButton, closeMenu: closeMenu,
     dialog: dialog, closeDialog: closeDialog, confirm: confirm, field: field, select: select,
-    toast: toast, download: download, timer: timer, mmss: mmss, reducedMotion: reducedMotion
+    toast: toast, download: download, timer: timer, mmss: mmss, reducedMotion: reducedMotion,
+    screenHead: screenHead, subtabs: subtabs, section: section, empty: empty,
+    move: move, toLines: toLines, fromLines: fromLines, input: input, orderButtons: orderButtons,
+    copyText: copyText, pickFile: pickFile
   };
 })();

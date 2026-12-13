@@ -15,14 +15,6 @@ Pocket.app = (function () {
     { id: "settings", label: "Settings" }
   ];
 
-  // Tabs that aren't built yet show a friendly note.
-  var COMING = {
-    week: "The week view arrives in phase 2.",
-    focus: "Focuses, the big picture and reviews arrive in phase 4.",
-    library: "Your library arrives in phase 3.",
-    settings: "Settings and backups arrive in phase 5."
-  };
-
   var main, tabEls = {}, shownDate = D.today();
 
   function route() {
@@ -58,8 +50,13 @@ Pocket.app = (function () {
         h("button", { type: "button", class: "text-btn", onclick: function () { S.clearProblem(); render(); } }, "OK")));
     }
     var screen = Pocket.screens[r.tab];
-    if (screen) screen.render(main, r.arg);
-    else main.appendChild(h("div", { class: "coming" }, Pocket.mascot.el("stretch"), h("p", null, COMING[r.tab] || "")));
+    if (screen) {
+      try { screen.render(main, r.arg); } catch (e) {
+        if (globalThis.console) console.error(e);
+        main.appendChild(h("div", { class: "banner warn" }, "Something went wrong drawing this screen (" + e.message + "). Your data is safe; try reloading."));
+      }
+    }
+    else main.appendChild(h("div", { class: "coming" }, Pocket.mascot.el("stretch"), h("p", null, "This part of Pocket didn't load. Try reloading the page.")));
     window.scrollTo(0, y);
   }
 

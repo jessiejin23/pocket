@@ -321,3 +321,29 @@ test("the week line counts training days, not rest days", skip, () => {
   P.planner.setBlockDone(data, aTue, plan(data, aTue).blocks[0], true);
   assert.deepEqual(P.planner.weekSummary(data, aWed), { planned: 2, done: 1 });
 });
+
+test("a season switched on by hand can be ended early, cut short or removed", skip, () => {
+  const data = starter(P);
+  const from = dayIn(SCHOOL, "mon", 2), until = D.addDays(from, 13);
+  const ov = P.planner.startOverride(data, BYHAND, from, until);
+  assert.equal(P.planner.seasonFor(data, D.addDays(from, 3)).season.id, BYHAND);
+  assert.deepEqual(P.planner.overridesFrom(data, from).map((o) => o.id), [ov.id]);
+  assert.equal(P.planner.nextSeasonChange(data, D.addDays(from, -1)).date, from);
+  assert.equal(P.planner.nextSeasonChange(data, from).date, D.addDays(until, 1));
+  // Ending it from a date: the day before is its last day.
+  P.planner.endOverride(data, ov.id, D.addDays(from, 5));
+  assert.equal(P.planner.seasonFor(data, D.addDays(from, 4)).season.id, BYHAND);
+  assert.equal(P.planner.seasonFor(data, D.addDays(from, 5)).season.id, SCHOOL);
+  // A second one starting inside the first cuts the first short.
+  const other = base.seasons.find((s) => s.mode === "manual" && s.id !== BYHAND).id;
+  P.planner.startOverride(data, other, D.addDays(from, 2), "");
+  assert.equal(data.overrides.length, 2);
+  assert.equal(data.overrides[0].until, D.addDays(from, 1));
+  assert.equal(P.planner.seasonFor(data, D.addDays(from, 60)).season.id, other);     // open-ended
+  // Ending one that hasn't started yet removes it.
+  const later = P.planner.startOverride(data, BYHAND, D.addDays(from, 100), D.addDays(from, 110));
+  P.planner.endOverride(data, later.id, from);
+  assert.ok(!data.overrides.some((o) => o.id === later.id));
+  P.planner.removeOverride(data, data.overrides[0].id);
+  assert.equal(data.overrides.length, 1);
+});

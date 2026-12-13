@@ -18,6 +18,8 @@ Pocket.day = (function () {
   }
 
   function dayName(date) { return D.WEEKDAY_NAMES[D.weekday(date)]; }
+  // "for today" on Today; "for Tuesday" when the Week screen opens another day.
+  function forDay(date) { return date === D.today() ? "for today" : "for " + dayName(date); }
 
   // ---------- actions ----------
 
@@ -136,9 +138,7 @@ Pocket.day = (function () {
 
   // ---------- pieces ----------
 
-  function emptyEl(message, action) {
-    return h("div", { class: "empty" }, Pocket.mascot.el("stretch"), h("div", null, h("p", null, message), action || null));
-  }
+  function emptyEl(message, action) { return ui.empty(message, action); }
 
   function itemEl(date, b, it) {
     var key = b.key + "|" + it.key;
@@ -171,7 +171,7 @@ Pocket.day = (function () {
       }, "swap"));
     }
     actions.push(h("button", {
-      type: "button", class: "x-btn", title: "Remove for today", "aria-label": "Remove " + it.name + " for today",
+      type: "button", class: "x-btn", title: "Remove " + forDay(date), "aria-label": "Remove " + it.name + " " + forDay(date),
       onclick: function () { S.change(function (data) { P.removeItem(data, date, b.key, it.key); }); }
     }, "×"));
 
@@ -243,7 +243,7 @@ Pocket.day = (function () {
       var data = S.get();
       var ids = data.curricula.filter(function (c) { return b.group.split(",").indexOf(c.id) >= 0; });
       kids.push(h("div", { class: "block-tools" },
-        h("label", { class: "inline-field" }, "Style today ",
+        h("label", { class: "inline-field" }, date === D.today() ? "Style today " : "Style ",
           ui.select(ids.map(function (c) { return { value: c.id, label: c.name }; }), b.curriculumId, function (v) {
             S.change(function (d) { P.setPick(d, date, b.key, { curriculumId: v }); delete (d.days[date].swaps || {})[b.key]; });
           })),
@@ -256,7 +256,7 @@ Pocket.day = (function () {
     }
 
     if (b.hiddenItems) {
-      kids.push(h("p", { class: "muted small" }, b.hiddenItems + (b.hiddenItems === 1 ? " item" : " items") + " removed for today · ",
+      kids.push(h("p", { class: "muted small" }, b.hiddenItems + (b.hiddenItems === 1 ? " item" : " items") + " removed " + forDay(date) + " · ",
         h("button", { type: "button", class: "text-btn", onclick: function () { S.change(function (data) { P.restoreItems(data, date, b.key); }); } }, "bring back")));
     }
     return h("div", { class: "block-body" }, kids);
@@ -271,7 +271,7 @@ Pocket.day = (function () {
     if (b.optional) tags.push(h("span", { class: "tag" }, "optional"));
     if (b.changedBy) tags.push(h("span", { class: "tag energy-" + b.changedBy }, b.changedBy + " energy"));
     if (b.movedFrom) tags.push(h("span", { class: "tag" }, "from " + D.WEEKDAY_NAMES[D.weekday(b.movedFrom)]));
-    if (b.origin === "added") tags.push(h("span", { class: "tag" }, "just today"));
+    if (b.origin === "added") tags.push(h("span", { class: "tag" }, date === D.today() ? "just today" : "just " + dayName(date)));
 
     var head = h("button", {
       type: "button", class: "block-head", "aria-expanded": isOpen ? "true" : "false",
@@ -290,7 +290,7 @@ Pocket.day = (function () {
       b.markedDone ? { label: "Mark not done", onclick: function () { S.change(function (data) { P.setBlockDone(data, date, b, false); }); } } : null,
       b.hasAlt ? { label: "Switch to " + b.altName, onclick: function () { S.change(function (data) { P.switchAlt(data, date, b.key); }); } } : null,
       { label: "Move to another day…", onclick: function () { moveDialog(date, b); } },
-      { label: b.origin === "template" ? "Skip for today" : "Remove", onclick: function () { S.change(function (data) { P.removeBlock(data, date, b.key); }); } }
+      { label: b.origin === "template" ? "Skip " + forDay(date) : "Remove", onclick: function () { S.change(function (data) { P.removeBlock(data, date, b.key); }); } }
     ], "Options for " + b.name);
 
     return h("section", { class: "block" + (b.done ? " done" : "") + (isOpen ? " open" : "") },
@@ -311,7 +311,7 @@ Pocket.day = (function () {
           h("span", null, it.name));
       }),
       h("button", {
-        type: "button", class: "x-btn", title: "Hide for today", "aria-label": "Hide daily basics for today",
+        type: "button", class: "x-btn", title: "Hide " + forDay(date), "aria-label": "Hide daily basics " + forDay(date),
         onclick: function () { S.change(function (data) { P.removeBlock(data, date, "basics"); }); }
       }, "×"));
   }
@@ -333,7 +333,9 @@ Pocket.day = (function () {
     plan = plan || P.planDay(S.get(), date);
     var col = h("div", { class: "checklist" },
       plan.blocks.length ? plan.blocks.map(function (b) { return blockEl(date, plan, b); })
-        : emptyEl(plan.basics ? "Nothing planned today, just your daily basics." : "Nothing planned today. Enjoy it."),
+        : emptyEl(date === D.today()
+          ? (plan.basics ? "Nothing planned today, just your daily basics." : "Nothing planned today. Enjoy it.")
+          : "Nothing planned " + forDay(date) + ". Add a block if you want one."),
       plan.basics ? basicsEl(date, plan.basics) : null,
       h("div", { class: "day-tools" },
         h("button", { type: "button", class: "text-btn", onclick: function () { addBlockDialog(date); } }, "+ Add a block")),

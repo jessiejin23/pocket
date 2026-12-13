@@ -59,7 +59,6 @@ select, input[type="text"], input[type="url"], input[type="number"], input[type=
 select:focus, input:focus, textarea:focus { border-color: var(--ink); background: var(--paper); outline: none; }
 
 .muted { color: var(--pencil); }
-.mascot * { vector-effect: non-scaling-stroke; }   /* thin 1.5px lines at any size */
 .small { font-size: 13px; }
 
 /* ---------- shell ---------- */
@@ -70,24 +69,80 @@ select:focus, input:focus, textarea:focus { border-color: var(--ink); background
   padding: 14px 0; border-bottom: var(--line); margin-bottom: 22px;
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 750; font-size: 19px; text-decoration: none; margin-right: auto; }
-.brand .mascot { width: 34px; height: 34px; }
+.brand .mascot { width: 42px; height: 32px; }
 .tabs { display: flex; gap: 22px; }
 .tab { color: var(--pencil); text-decoration: none; padding: 2px 1px; }
 .tab:hover { color: var(--ink); }
 .tab.on { color: var(--ink); font-weight: 650; background: linear-gradient(transparent 58%, var(--highlighter) 58%); }
 
 .coming { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 70px 0; color: var(--pencil); text-align: center; }
-.coming .mascot { width: 90px; height: 90px; }
+.coming .mascot { width: 110px; height: 83px; }
 
 /* ---------- the password screen ---------- */
 
 body.locked .tabs { display: none; }
 .gate { max-width: 380px; margin: 60px auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.gate .mascot { width: 96px; height: 96px; }
+.gate .mascot { width: 120px; height: 91px; }
 .gate h1 { font-size: 24px; }
 .gate-form { display: flex; gap: 8px; width: 100%; margin-top: 8px; }
 .gate-form input { flex: 1; font-size: 16px; padding: 8px 10px; }
 .gate-msg { min-height: 1.4em; color: var(--pencil); font-size: 14px; }
+
+/* ---------- screen layout, shared by every tab ---------- */
+
+.screen-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 16px; }
+.screen-head h1 { font-size: 27px; line-height: 1.15; }
+.screen-head .sub { color: var(--pencil); margin-top: 2px; }
+.screen-head-right { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+.subtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 0 22px; }
+.subtab { text-decoration: none; font-size: 14px; padding: 4px 13px; border: var(--line); border-radius: 999px; }
+.subtab:hover { background: var(--glow); }
+.subtab.on { background: var(--highlighter); font-weight: 650; }
+
+.section { margin-bottom: 30px; }
+.section-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 10px; }
+.section-head h2 { font-size: 18px; }
+.section-head .hint { color: var(--pencil); font-size: 13px; margin-top: 2px; }
+
+/* A card: anything that stands on its own. Cards sit in a .cards grid. */
+.card { border: var(--line); border-radius: var(--r-card); padding: 14px 16px; background: var(--paper); }
+.card.soft { border: var(--hairline); }
+.card.hi { background: linear-gradient(90deg, var(--highlighter) 0 6px, var(--paper) 6px); padding-left: 20px; }
+.card h3 { font-size: 16px; font-weight: 650; line-height: 1.3; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+
+/* Rows: a bordered list of things with actions that appear on hover. */
+.rows { border: var(--line); border-radius: var(--r-block); background: var(--paper); }
+.row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: var(--hairline); min-height: 42px; }
+.row:last-child { border-bottom: 0; }
+.row-main { flex: 1; min-width: 0; }
+.row-title { font-weight: 600; line-height: 1.35; }
+.row-sub { font-size: 13px; color: var(--pencil); }
+.row-actions { display: flex; align-items: center; gap: 4px; flex: none; opacity: 0; transition: opacity .12s; }
+.row:hover .row-actions, .row:focus-within .row-actions { opacity: 1; }
+@media (hover: none) { .row-actions { opacity: 1; } }
+.order-btns { display: inline-flex; }
+.x-btn:disabled { opacity: .3; cursor: default; background: none; }
+
+/* Chips: tags you can switch on and off. */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--ink); border-radius: 999px; padding: 1px 10px; font-size: 13px; background: var(--paper); cursor: pointer; line-height: 1.6; }
+.chip:hover { background: var(--glow); }
+.chip.on { background: var(--highlighter); }
+span.chip { cursor: default; }
+span.chip:hover { background: var(--paper); }
+
+.progress { height: 8px; border: 1px solid var(--ink); border-radius: 999px; overflow: hidden; background: var(--paper); }
+.progress > span { display: block; height: 100%; background: var(--highlighter); }
+
+.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
+.search { width: min(320px, 100%); }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 12px; }
+.note-box { font-size: 13px; color: var(--pencil); padding: 8px 12px; border: 1px dashed var(--pencil); border-radius: var(--r-block); margin-bottom: 12px; }
+textarea { width: 100%; resize: vertical; line-height: 1.45; }
+.dialog.wide { width: min(720px, 100%); }
+.menu button.danger { color: var(--ink); font-weight: 600; }
 
 /* ---------- today ---------- */
 
@@ -211,7 +266,7 @@ body.locked .tabs { display: none; }
   border: 1.5px dashed var(--ink); border-radius: var(--r-block); padding: 10px 14px;
   color: var(--pencil);
 }
-.empty .mascot { width: 54px; height: 54px; flex: none; }
+.empty .mascot { width: 58px; height: 44px; flex: none; }
 .empty .btn { margin-top: 6px; }
 
 /* ---------- controls ---------- */
@@ -291,7 +346,7 @@ a.ext { font-size: 12.5px; color: var(--pencil); }
 /* ---------- the one delightful moment ---------- */
 
 .mascot.cheer {
-  position: absolute; right: 70px; top: -18px; width: 36px; height: 36px; pointer-events: none;
+  position: absolute; right: 70px; top: -18px; width: 46px; height: 35px; pointer-events: none;
   animation: cheer 1.3s ease-out forwards;
 }
 @keyframes cheer {
@@ -320,6 +375,7 @@ a.ext { font-size: 12.5px; color: var(--pencil); }
     background: var(--paper); border-top: var(--line); padding: 10px 6px calc(10px + env(safe-area-inset-bottom));
   }
   .today-head { flex-direction: column; align-items: flex-start; }
+  .screen-head h1 { font-size: 24px; }
   .today-grid { grid-template-columns: 1fr; gap: 18px; }
   .date { font-size: 24px; }
   .item { flex-wrap: wrap; }
