@@ -16,7 +16,7 @@ Pocket.ui = (function () {
       else if (k === "text") el.textContent = v;
       else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
       else if (k.slice(0, 2) === "on" && typeof v === "function") el.addEventListener(k.slice(2), v);
-      else if (k === "href") { if (safeUrl(v)) el.setAttribute("href", v); }
+      else if (k === "href") { if (safeUrl(v) || /^#[\w\-\/]*$/.test(String(v))) el.setAttribute("href", v); }   // web links and in-app #addresses only
       else if (k === "value") el.value = v;
       else if (v === true) el.setAttribute(k, "");
       else el.setAttribute(k, v);
@@ -139,6 +139,7 @@ Pocket.ui = (function () {
   // ---------- small things ----------
 
   function toast(message) {
+    Array.prototype.forEach.call(document.querySelectorAll(".toast"), function (old) { old.remove(); });
     var t = h("div", { class: "toast", role: "status" }, message);
     document.body.appendChild(t);
     setTimeout(function () { t.classList.add("bye"); }, 2200);

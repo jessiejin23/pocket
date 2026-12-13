@@ -70,5 +70,5 @@ Pocket.screens.today = (function () {
         side(data, date))));
   }
 
-  return { render: render };
+  return { render: render, energyToggle: energyToggle };
 })();
