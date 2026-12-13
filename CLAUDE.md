@@ -64,6 +64,7 @@ sample data, and skip when the starter isn't available.
 
 | File | Role |
 |---|---|
+| `js/boot.js` | Loaded first. Keeps `index.html`'s loading message up, with the error, if a script fails before Pocket opens; `app.start()` removes it |
 | `js/dates.js` | `YYYY-MM-DD` local dates, Monday-start weeks |
 | `js/seed.js` | `SCHEMA_VERSION`, the data shape (documented in its header), `build(content)` for a first run |
 | `js/lock.js`, `js/starter.locked.js` | The password lock, and the starter content locked with it |

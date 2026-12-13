@@ -121,6 +121,9 @@ Pocket.app = (function () {
   function start() {
     shell();
     if (S.load()) launch(); else gate();
+    // Opened: take down the loading message from index.html.
+    var boot = document.getElementById("boot");
+    if (boot) boot.parentNode.removeChild(boot);
   }
 
   return { start: start, render: render };

@@ -13,7 +13,15 @@
 <body>
   <noscript>Pocket needs JavaScript turned on.</noscript>
 
+  <!-- Shown until Pocket has opened, so a failed load is never a blank page. -->
+  <div id="boot" class="boot" role="status">
+    <p>Opening Pocket…</p>
+    <p class="boot-hint">If this doesn't go away, reload the page (on a Mac: Cmd+Shift+R). Your data is safe: it's saved in this browser.</p>
+    <p class="boot-error" id="boot-error" hidden></p>
+  </div>
+
   <!-- Plain scripts, loaded in order. No build step: what's here is what runs. -->
+  <script src="js/boot.js"></script>
   <script src="js/dates.js"></script>
   <script src="js/seed.js"></script>
   <script src="js/lock.js"></script>

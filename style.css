@@ -759,3 +759,11 @@ fieldset.st-energy legend { font-weight: 650; font-size: 14px; padding: 0 6px; }
   .st-placeholders span { margin-bottom: 6px; }
   .st-range { flex-wrap: wrap; }
 }
+
+/* ---------- Loading message (index.html) ---------- */
+.boot { max-width: 420px; margin: 18vh auto 0; padding: 0 28px; text-align: center; color: var(--pencil); }
+.boot p { margin: 0 0 10px; }
+.boot-hint { opacity: 0; animation: boot-hint 0s 4s forwards; }
+.boot.failed .boot-hint { opacity: 1; animation: none; }
+.boot-error { color: var(--ink); font-size: 14px; }
+@keyframes boot-hint { to { opacity: 1; } }
