@@ -1,10 +1,5 @@
 # Pocket
 
-Dance training, one day at a time. Pocket shows only today: a short
-checklist, your 2–3 focuses, and one small line about the week. It's built to
-reduce choices, not add more. No streaks, no badges, and nothing piles up:
-each day starts fresh.
-
 **Open it:** https://jessiejin23.github.io/pocket/ (use Chrome)
 
 ## The password
