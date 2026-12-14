@@ -52,8 +52,10 @@ sample data, and skip when the starter isn't available.
 - Look: white, near-black ink lines, one accent (highlighter yellow `#FFE680`),
   1.5px outlines, sentence case everywhere, no all-caps labels, no shadows,
   short warm copy, and empty states that say what to do next. The mascot
-  (`js/mascot.js`, inline SVG in three moods) should be a playful character
-  with personality; the owner found a plain smiley face too tame.
+  (`js/mascot.js`, inline SVG in four moods, animated in `style.css`) is a
+  golden retriever pup with mismatched googly eyes, a curl of hair and its
+  tongue out, the owner's pick: playful, never tame. Its pink tongue is the
+  one colour outside the palette. `icon.svg` is its head.
 
 ## Architecture
 
@@ -78,7 +80,7 @@ sample data, and skip when the starter isn't available.
 | `js/planner.js` | Pure logic: the six session types, any day's checklist from its planned sessions, the functions that plan and change a day |
 | `js/review-logic.js` | Pure logic for the review: the prompt, the training-volume summary, parsing the AI's reply, applying decisions |
 | `js/ui.js` | DOM helpers: `h()`, checkbox, menu, dialog, timer, screen layout (`screenHead`, `subtabs`, `section`, `empty`), editor helpers |
-| `js/mascot.js` | The mascot's three moods as inline SVG |
+| `js/mascot.js` | The mascot's four moods as inline SVG |
 | `js/day.js` | One day's checklist UI, used by Today and Week |
 | `js/today.js`, `js/week.js` | The Today and Week screens |
 | `js/focus.js`, `js/review.js` | The Focus screen; the four-step review flow (`#focus/review`) |

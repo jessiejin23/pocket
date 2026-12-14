@@ -91,7 +91,7 @@ Pocket.app = (function () {
     var problem = S.problem();
     main.innerHTML = "";
     main.appendChild(h("div", { class: "gate" },
-      Pocket.mascot.el("stretch"),
+      Pocket.mascot.el("dance"),
       h("h1", null, "Pocket is locked"),
       h("p", { class: "muted" }, "Type the password to open it. You'll only be asked once in this browser."),
       form, msg,
