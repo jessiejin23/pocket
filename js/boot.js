@@ -14,7 +14,7 @@
   window.addEventListener("error", function (e) {
     var t = e.target;
     if (t && t !== window) {
-      if (t.tagName === "SCRIPT" || t.tagName === "LINK") show("couldn't load " + (t.src || t.href).split("/").pop() + ".");
+      if (t.tagName === "SCRIPT" || t.tagName === "LINK") show("couldn't load " + (t.src || t.href).split("?")[0].split("/").pop() + ".");
     } else show(e.message || "an error while starting.");
   }, true);
 })();
