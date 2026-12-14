@@ -11,22 +11,21 @@ the files are unreadable without it. The password isn't written anywhere.
 
 ## What's where
 
-- **Today**: today's checklist, built from your season's weekly plan. Click a
-  block to open it, tick things off with one click. Set your energy to low or
-  high and the plan changes to match (your ticks stay). Each block's `⋯` menu
-  can skip it, move it to another day, or switch "Class or Choreo drill".
-  These changes only touch that one day, never your weekly plan.
-- **Week**: the seven days at a glance, with a small mark on past days. Click
-  a day to open it and change it like Today. This is also where you switch a
-  season on for a trip or an intensive.
-- **Focus**: your active focuses, the ones on deck, your strengths, the Big
-  Picture goal chart, and the review (every 2–3 months; see below).
-- **Library**: conditioning (the current block, routines, every exercise, and
-  the inbox for reels and tips you find), foundations curricula, freestyle
-  cards, and your choreo board.
-- **Settings**: seasons and weekly plans, block types and what low/high energy
-  does to them, daily basics, the freestyle timer, About me, the review prompt,
-  and backups.
+- **Today**: whatever you planned for today. Click a session to open it and
+  tick things off with one click. Beside it: your top 3 focuses and how many
+  sessions you've done this week. If nothing is planned, add a session right
+  there.
+- **Week**: where you plan. Each day has **+ Add session** (Conditioning,
+  Foundations, Choreo drill, Freestyle, Class or Rest). Click a day to open it
+  below; a session's `⋯` menu moves it to another day or removes it.
+  **Copy last week** repeats the week before.
+- **Focus**: your focuses in one list, most important first (drag to
+  reorder; the top 3 are highlighted), your strengths, the Big Picture goal
+  chart, and the review (every 2–3 months; see below).
+- **Library**: conditioning (your routines and every exercise), foundations
+  curricula, freestyle cards, and your choreo board.
+- **Settings**: the review (About me, how often to remind you, and the review
+  prompt) and backups.
 
 To change anything in Pocket without code, see
 [docs/how-to-change-things.md](docs/how-to-change-things.md).
@@ -40,8 +39,9 @@ can change that in Settings → Review):
 2. Copy the prompt Pocket builds and paste it into your own Claude chat.
 3. Paste Claude's reply back into Pocket. If it isn't readable, Pocket gives
    you a short message to send back to Claude.
-4. Accept, edit or skip each suggestion. Pocket updates your focuses and saves
-   the review in Review history.
+4. Accept, edit or skip each suggestion, keep or archive the focuses Claude
+   didn't mention, and drag them into the order you want. Pocket updates your
+   focuses and saves the review under Reviews on the Focus page.
 
 ## Backups (please do this)
 

@@ -3,14 +3,17 @@
 Pocket is a personal dance-training checklist, served as a plain website. Its
 owner is not a developer and will rarely be able to change code, so
 **everything a person might want to change must be editable in the app's UI**,
-never hardcoded. Where this file and the original brief disagree, this file
-reflects later decisions made with the owner.
+never hardcoded. The one exception is the owner's choice: the six session
+types are fixed built-ins. Where this file and the original brief disagree,
+this file reflects later decisions made with the owner: version 2 was a round
+of simplifying, and the brief describes much that Pocket deliberately doesn't
+do. Don't bring things back from it.
 
 ## Personal content is locked
 
 The repository is public, so **nothing personal goes into it in plain text**:
 not in code, comments, tests, docs or commit messages. The starter content
-(focuses, notes, choreos, goals, seasons, about-me) is encrypted with the
+(focuses, notes, choreos, goals, about-me) is encrypted with the
 owner's password in `js/starter.locked.js` (AES-256-GCM, key from
 PBKDF2-SHA256, 600k rounds; `js/lock.js` opens it in the browser,
 `tools/lock.js` locks and unlocks it in Node). The original brief is locked the
@@ -33,23 +36,24 @@ sample data, and skip when the starter isn't available.
 
 ## Product principles (protect these)
 
-- **The home screen shows only today**: today's checklist, 2–3 active focuses,
-  one tiny weekly line. Everything else lives in the other tabs. Today should
-  fit one laptop screen (1280×720) on a typical day.
+- **The home screen shows only today**: the sessions planned for today, the
+  top 3 focus titles, one line ("X of Y sessions done this week"). Nothing
+  else. Today should fit one laptop screen (1280×720) on a typical day.
+- **Planning is by hand, in Week**: "+ Add session" on each day, move or
+  remove a session, and one shortcut, "Copy last week".
 - **Reduce choices, not add them.** If a change makes Pocket feel like more
-  information, don't make it.
+  information, don't make it. When in doubt, remove.
 - **No guilt mechanics**: no streaks, badges or XP. Unfinished items never roll
-  over or pile up. Each day starts fresh. Days before first use never count.
-  Past days in Week get a neutral mark, never red.
+  over or pile up. Each day starts fresh. Past days in Week get a neutral
+  mark, never red.
 - **One click to tick.** Typing is only ever optional.
-- **New ideas go to the inbox**, never straight into the plan.
 - **Not a class log**: the owner's Instagram is the class log.
 - **Laptop-first** (Chrome), readable on a phone, no syncing.
 - Look: white, near-black ink lines, one accent (highlighter yellow `#FFE680`),
   1.5px outlines, sentence case everywhere, no all-caps labels, no shadows,
-  short warm copy, and empty states that say what to do next. The mascot is a
-  calm hand-drawn face (an open marker loop, two dot eyes, a smile) in
-  `js/mascot.js`; the owner found earlier versions too whimsical.
+  short warm copy, and empty states that say what to do next. The mascot
+  (`js/mascot.js`, inline SVG in three moods) should be a playful character
+  with personality; the owner found a plain smiley face too tame.
 
 ## Architecture
 
@@ -70,7 +74,8 @@ sample data, and skip when the starter isn't available.
 | `js/lock.js`, `js/starter.locked.js` | The password lock, and the starter content locked with it |
 | `tools/lock.js` | Lock / unlock the starter content and the brief in Node |
 | `js/store.js` | **The only code that touches storage** (`localStorage`, key `pocket`): load, save, migrations, backup/restore |
-| `js/planner.js` | Pure logic: builds any day's checklist; the functions that change a day; switching seasons on by hand |
+| `js/upgrade.js`, `js/upgrade.locked.js` | One-time, after the update to version 2: swaps untouched version 1 starter wording for the new wording (locked with the old text) |
+| `js/planner.js` | Pure logic: the six session types, any day's checklist from its planned sessions, the functions that plan and change a day |
 | `js/review-logic.js` | Pure logic for the review: the prompt, the training-volume summary, parsing the AI's reply, applying decisions |
 | `js/ui.js` | DOM helpers: `h()`, checkbox, menu, dialog, timer, screen layout (`screenHead`, `subtabs`, `section`, `empty`), editor helpers |
 | `js/mascot.js` | The mascot's three moods as inline SVG |
@@ -78,7 +83,7 @@ sample data, and skip when the starter isn't available.
 | `js/today.js`, `js/week.js` | The Today and Week screens |
 | `js/focus.js`, `js/review.js` | The Focus screen; the four-step review flow (`#focus/review`) |
 | `js/library.js` | Library: conditioning, foundations, freestyle, choreos (`#library/<part>`) |
-| `js/settings.js` | Settings: every editor, backup/restore, reset (`#settings/<part>`) |
+| `js/settings.js` | Settings: the review (About me, reminder, prompt) and backup/restore/reset |
 | `js/app.js` | The shell, tabs and hash routing (`#tab/arg`); the password screen |
 | `style.css` | All styling; design tokens in `:root`; one section per screen |
 | `tests/` | `node --test` from the repo root (no installs). Tests that need the starter skip unless `private/starter.json` exists or `POCKET_PASSWORD` is set |
@@ -94,52 +99,54 @@ nodes); only `http(s)` links become clickable (`ui.link`).
 
 One object, saved under one key. Its shape is documented in the header of
 `js/seed.js`, and `days` at the top of `js/planner.js`. In short: `settings`,
-`blockTypes`, `seasons` (with weekly templates of slots), `overrides` (seasons
-switched on by hand, with dates), `exercises`, `routines` (sections → items),
-`conditioningBlock`, `inbox`, `curricula`, `freestyle`, `choreos`, `focuses`,
-`strengths`, `bigPicture`, `reviews` (and `reviewDraft` while one is in
-progress), and `days`.
+`exercises`, `routines` (sections → items), `curricula`, `freestyle`,
+`choreos`, `focuses` (`{ id, title, why, archived }`; the list's order is the
+priority order), `strengths`, `bigPicture`, `reviews` (and `reviewDraft` while
+one is in progress), and `days`.
 
-**The checklist is never stored.** `planner.planDay(data, date)` builds it from
-season → weekday template → energy rules → that date's changes. `days[date]`
-holds only what was done and changed (ticks, notes, energy, removed / added /
-moved blocks, swaps, picks). Keep it that way: it's what makes "each day starts
-fresh" and the energy toggle work.
+**The plan is the sessions; the checklist is never stored.**
+`days[date].sessions` is what you planned (`{ id, type, routineId? }`), and
+`planner.planDay(data, date)` fills each session with items fresh every time:
+Conditioning from its routine, Foundations from a curriculum (rotating),
+Choreo drill from the top of Drilling, Freestyle with a random card, Class and
+Rest with their built-in tick boxes. The rest of `days[date]` is what was done
+(ticks, notes, swaps, picks).
 
-Keys: a block's key is its template slot id (or a one-off block's id); an item's
-key is stable within its block (routine item id, curriculum item id, card id).
-Ticks are `days[date].done["blockKey|itemKey"]`, so editors must keep ids
-stable when editing, and make new ones with `store.uid()`.
+Keys: a block's key is its session id; an item's key is stable within its
+block (routine item id, curriculum item id, card id). Ticks are
+`days[date].done["sessionId|itemKey"]`, so editors must keep ids stable when
+editing, and make new ones with `store.uid()`.
 
 ## Migrations
 
-`data.schemaVersion` must equal `Pocket.seed.SCHEMA_VERSION`. To change the
-data's shape:
+`data.schemaVersion` must equal `Pocket.seed.SCHEMA_VERSION` (now 2). To
+change the data's shape:
 
-1. Bump `SCHEMA_VERSION` in `js/seed.js`. (The locked starter content can stay
-   at its old version: it's migrated when it's opened.)
+1. Bump `SCHEMA_VERSION` in `js/seed.js`, and update the starter content to
+   the new shape (`node tools/lock.js unlock`, edit, `lock`), so "Reset to
+   starter content" matches.
 2. Add `MIGRATIONS[oldVersion] = function (data) { ...; return data; }` in
    `js/store.js`.
 3. Add a test in `tests/store.test.js`.
 
 Old saved data and old backup files are upgraded on load and on restore.
 Adding an optional field that code treats as missing-by-default needs no
-migration.
+migration. Version 1 → 2 (`toV2` in `store.js`) leaves the old starter
+wording in `data.upgradeCheck` for `js/upgrade.js`, which swaps it for the new
+wording once and removes it.
 
-## Adding a new kind of block
+## Session types
 
-Block types are data (`data.blockTypes`), editable in Settings → Blocks &
-energy. A new type that fills from an existing source (`routine`,
-`curriculum`, `choreo`, `freestyle`, `items`) needs no code. A new *source*
-needs a `fill…` function in `planner.js`, its UI in `day.js` `bodyEl()`, a
-choice in the Settings block editor, and tests. Energy versions (`low` /
-`high`) use the fields listed in the seed's comment; `withEnergy()` in
-`planner.js` applies them.
+The six types (Conditioning, Foundations, Choreo drill, Freestyle, Class,
+Rest) are `TYPES` in `js/planner.js`. The owner asked for them to be fixed, so
+they're not settings. Each fills from a source (`routine`, `curriculum`,
+`choreo`, `freestyle`, `items`): a new source needs a `fill…` function in
+`planner.js`, its UI in `day.js` `bodyEl()`, and tests.
 
 ## Checking a change
 
 1. `node --check js/*.js` and `node --test` from the repo root.
-2. Open `index.html` in Chrome, or headless Chromium with Playwright: open the
-   page, call `Pocket.store.begin(<starter content>)`, reload, and use
-   `page.clock.install()` to try other dates. Click through what changed,
+2. Open `index.html` in Chrome, or headless Chromium with Playwright: put
+   data in `localStorage` (key `pocket`) before the page loads, e.g. from
+   `starter(P)` in `tests/load.js`, and use `page.clock` to try other dates. Click through what changed,
    check a 390px-wide phone view, and watch the console for errors.

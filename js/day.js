@@ -1,6 +1,6 @@
-/* One day's checklist: the blocks, daily basics, and the controls for
- * changing that day only (skip, add, move, switch). Today uses it, and the
- * Week screen uses it for any other day.
+/* One day's checklist: the sessions planned for it, each opening into its
+ * items, with the controls for that day (tick, move, remove). Today uses it,
+ * and the Week screen uses it for the day you open.
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
 
@@ -44,55 +44,37 @@ Pocket.day = (function () {
         type: "button", class: "btn",
         onclick: function () {
           ui.closeDialog();
-          S.change(function (data) { P.moveBlock(data, date, b.key, d); });
+          S.change(function (data) { P.moveSession(data, date, b.key, d); });
           ui.toast("Moved to " + dayName(d) + ".");
         }
       }, D.pretty(d, { weekday: "short", month: "short", day: "numeric" }));
     }));
-    ui.dialog("Move " + b.name + " to…", h("div", null, h("p", { class: "muted" }, "Only this week changes. Your template stays the same."), body), [{ label: "Cancel" }]);
+    ui.dialog("Move " + b.name + " to…", body, [{ label: "Cancel" }]);
   }
 
-  function addBlockDialog(date) {
-    var data = S.get();
-    var types = data.blockTypes;
-    var chosen = { type: types[0] && types[0].id, routineId: (data.routines[0] || {}).id, curriculumId: (data.curricula[0] || {}).id, minutes: "" };
-    var extra = h("div");
-    function paintExtra() {
-      extra.innerHTML = "";
-      var bt = types.filter(function (t) { return t.id === chosen.type; })[0];
-      if (!bt) return;
-      if (bt.fill === "routine") {
-        extra.appendChild(ui.field("Routine", ui.select(data.routines.map(function (r) { return { value: r.id, label: r.name }; }), chosen.routineId, function (v) { chosen.routineId = v; })));
-      } else if (bt.fill === "curriculum") {
-        extra.appendChild(ui.field("Style", ui.select(data.curricula.map(function (c) { return { value: c.id, label: c.name }; }), chosen.curriculumId, function (v) { chosen.curriculumId = v; })));
-      }
-      extra.appendChild(ui.field("Minutes (optional)", h("input", {
-        type: "number", min: "1", value: chosen.minutes, placeholder: bt.minutes ? String(bt.minutes) : "",
-        oninput: function (e) { chosen.minutes = e.target.value; }
-      })));
-    }
-    var typeSel = ui.select(types.map(function (t) { return { value: t.id, label: t.name }; }), chosen.type, function (v) { chosen.type = v; paintExtra(); });
-    paintExtra();
-    ui.dialog("Add a block for " + (date === D.today() ? "today" : dayName(date)), h("div", null,
-      h("p", { class: "muted" }, "Just for this day. Your template stays the same."),
-      ui.field("Block", typeSel), extra
-    ), [
-      { label: "Cancel" },
-      {
-        label: "Add", primary: true, onclick: function () {
-          var bt = types.filter(function (t) { return t.id === chosen.type; })[0];
-          if (!bt) return;
-          var spec = { type: bt.id };
-          if (bt.fill === "routine") spec.routineId = chosen.routineId;
-          if (bt.fill === "curriculum") spec.curricula = [chosen.curriculumId];
-          if (+chosen.minutes > 0) spec.minutes = +chosen.minutes;
+  // "+ Add session": a small menu of the six session types.
+  // onAdded: what to do afterwards (Week opens that day); otherwise just redraw.
+  function addButton(date, text, onAdded) {
+    return ui.menuButton(P.TYPES.map(function (t) {
+      return {
+        label: t.name, onclick: function () {
           var added;
-          S.change(function (d) { added = P.addBlock(d, date, spec); });
+          S.quiet(function (data) { added = P.addSession(data, date, t.id); });
           state.open[date] = added.id;
-          Pocket.app.render();
+          if (onAdded) onAdded();
+          S.notify();
         }
-      }
-    ]);
+      };
+    }), "Add a session " + forDay(date), { text: text || "+ Add session", className: "text-btn add-session" });
+  }
+
+  function removeSession(date, b) {
+    function go() {
+      S.change(function (data) { P.removeSession(data, date, b.key); });
+      ui.toast(b.name + " removed.");
+    }
+    if (b.doneCount || b.markedDone) ui.confirm("Remove " + b.name + "?", "What you ticked in it goes too.", "Remove", go);
+    else go();
   }
 
   function addChoreoDialog(date) {
@@ -198,8 +180,15 @@ Pocket.day = (function () {
     var kids = [];
     if (b.note) kids.push(h("p", { class: "block-note" }, b.note));
 
+    if (b.fill === "routine" && S.get().routines.length > 1) {
+      kids.push(h("div", { class: "block-tools" },
+        h("label", { class: "inline-field" }, "Routine ",
+          ui.select(S.get().routines.map(function (r) { return { value: r.id, label: r.name }; }), b.routineId, function (v) {
+            S.change(function (data) { P.setSession(data, date, b.key, { routineId: v }); });
+          }))));
+    }
+
     if (b.fill === "choreo") {
-      if (b.cue) kids.push(h("p", { class: "cue" }, h("b", null, "Cue: "), b.cue));
       var extras = [];
       if (b.link) extras.push(ui.link(b.link, "video"));
       if (b.choices && b.choices.length > 1) {
@@ -229,25 +218,17 @@ Pocket.day = (function () {
     if (b.fill === "freestyle" && !b.empty) {
       kids.push(h("div", { class: "block-tools" },
         h("button", { type: "button", class: "btn small", onclick: function () { S.change(function (data) { P.drawAgain(data, date, b.key); }); } }, "Draw again"),
-        h("label", { class: "inline-check" },
-          h("input", { type: "checkbox", checked: b.focusOnly, onchange: function (e) {
-            var on = e.target.checked;
-            S.change(function (data) { P.setPick(data, date, b.key, { focusOnly: on, draws: 0 }); });
-          } }),
-          "Only cards for my focuses"),
-        ui.timer(date + "|" + b.key, b.timerSec)));
-      if (b.filterNote) kids.push(h("p", { class: "muted small" }, b.filterNote));
+        ui.timer(date + "|" + b.key, b.timerSec, function (sec) {
+          S.change(function (data) { data.settings.freestyleTimerSec = sec; });
+        })));
     }
 
     if (b.fill === "curriculum" && b.rotation && b.rotation.length > 1) {
-      var data = S.get();
-      var ids = data.curricula.filter(function (c) { return b.group.split(",").indexOf(c.id) >= 0; });
       kids.push(h("div", { class: "block-tools" },
-        h("label", { class: "inline-field" }, date === D.today() ? "Style today " : "Style ",
-          ui.select(ids.map(function (c) { return { value: c.id, label: c.name }; }), b.curriculumId, function (v) {
+        h("label", { class: "inline-field" }, "Style ",
+          ui.select(S.get().curricula.map(function (c) { return { value: c.id, label: c.name }; }), b.curriculumId, function (v) {
             S.change(function (d) { P.setPick(d, date, b.key, { curriculumId: v }); delete (d.days[date].swaps || {})[b.key]; });
-          })),
-        h("span", { class: "muted small" }, "Rotates: " + b.rotation.join(" → "))));
+          }))));
     }
 
     if (b.addChoreoButton) {
@@ -267,12 +248,6 @@ Pocket.day = (function () {
     var cheer = state.cheerCheck && state.cheerCheck.date === date && state.cheerCheck.key === b.key && !state.cheerCheck.wasDone && b.done;
     if (cheer) state.cheered = true;
 
-    var tags = [];
-    if (b.optional) tags.push(h("span", { class: "tag" }, "optional"));
-    if (b.changedBy) tags.push(h("span", { class: "tag energy-" + b.changedBy }, b.changedBy + " energy"));
-    if (b.movedFrom) tags.push(h("span", { class: "tag" }, "from " + D.WEEKDAY_NAMES[D.weekday(b.movedFrom)]));
-    if (b.origin === "added") tags.push(h("span", { class: "tag" }, date === D.today() ? "just today" : "just " + dayName(date)));
-
     var head = h("button", {
       type: "button", class: "block-head", "aria-expanded": isOpen ? "true" : "false",
       onclick: function () { state.open[date] = isOpen ? "" : b.key; Pocket.app.render(); }
@@ -280,17 +255,15 @@ Pocket.day = (function () {
       h("span", { class: "block-name" }, b.name),
       b.detail ? h("span", { class: "block-detail" }, b.detail) : null,
       b.minutes ? h("span", { class: "block-min" }, b.minutes + " min") : null,
-      tags,
       h("span", { class: "block-count" }, b.done ? "done" : (b.total ? b.doneCount + " of " + b.total : "")),
       cheer ? Pocket.mascot.el("cheer", "cheer") : null
     );
 
     var menu = ui.menuButton([
-      !b.done ? { label: "Mark block done", onclick: function () { S.change(function (data) { P.setBlockDone(data, date, b, true); }); } } : null,
+      !b.done ? { label: "Mark done", onclick: function () { S.change(function (data) { P.setBlockDone(data, date, b, true); }); } } : null,
       b.markedDone ? { label: "Mark not done", onclick: function () { S.change(function (data) { P.setBlockDone(data, date, b, false); }); } } : null,
-      b.hasAlt ? { label: "Switch to " + b.altName, onclick: function () { S.change(function (data) { P.switchAlt(data, date, b.key); }); } } : null,
       { label: "Move to another day…", onclick: function () { moveDialog(date, b); } },
-      { label: b.origin === "template" ? "Skip " + forDay(date) : "Remove", onclick: function () { S.change(function (data) { P.removeBlock(data, date, b.key); }); } }
+      { label: "Remove", onclick: function () { removeSession(date, b); } }
     ], "Options for " + b.name);
 
     return h("section", { class: "block" + (b.done ? " done" : "") + (isOpen ? " open" : "") },
@@ -298,48 +271,15 @@ Pocket.day = (function () {
       isOpen ? bodyEl(date, b) : null);
   }
 
-  function basicsEl(date, basics) {
-    return h("div", { class: "basics" },
-      h("span", { class: "basics-name" }, basics.name),
-      basics.items.map(function (it) {
-        var key = "basics|" + it.key;
-        return h("span", { class: "basic" + (it.done ? " done" : "") },
-          ui.checkbox(it.done, it.name, function () {
-            state.pop = key;
-            S.change(function (data) { P.toggleItem(data, date, basics, it.key); });
-          }, { pop: state.pop === key }),
-          h("span", null, it.name));
-      }),
-      h("button", {
-        type: "button", class: "x-btn", title: "Hide " + forDay(date), "aria-label": "Hide daily basics " + forDay(date),
-        onclick: function () { S.change(function (data) { P.removeBlock(data, date, "basics"); }); }
-      }, "×"));
-  }
-
-  function hiddenEl(date, plan) {
-    var day = S.get().days[date] || {};
-    var list = plan.hidden.slice();
-    if (day.removed && day.removed.basics) list.push({ key: "basics", name: "Daily basics" });
-    if (!list.length) return null;
-    return h("div", { class: "hidden-list" }, list.map(function (x) {
-      return h("p", { class: "muted small" },
-        x.movedTo ? x.name + " moved to " + dayName(x.movedTo) + " · " : x.name + " skipped · ",
-        h("button", { type: "button", class: "text-btn", onclick: function () { S.change(function (data) { P.restoreBlock(data, date, x.key); }); } }, "bring back"));
-    }));
-  }
-
   // The checklist column for a date.
-  function render(date, plan) {
+  // opts.add: show "+ Add session" under the sessions (the Week screen).
+  function render(date, plan, opts) {
     plan = plan || P.planDay(S.get(), date);
+    opts = opts || {};
     var col = h("div", { class: "checklist" },
       plan.blocks.length ? plan.blocks.map(function (b) { return blockEl(date, plan, b); })
-        : emptyEl(date === D.today()
-          ? (plan.basics ? "Nothing planned today, just your daily basics." : "Nothing planned today. Enjoy it.")
-          : "Nothing planned " + forDay(date) + ". Add a block if you want one."),
-      plan.basics ? basicsEl(date, plan.basics) : null,
-      h("div", { class: "day-tools" },
-        h("button", { type: "button", class: "text-btn", onclick: function () { addBlockDialog(date); } }, "+ Add a block")),
-      hiddenEl(date, plan));
+        : emptyEl(["Nothing planned " + (date === D.today() ? "today" : "on " + dayName(date)) + ". ", addButton(date, "Add a session"), "."]),
+      opts.add && plan.blocks.length ? h("div", { class: "day-tools" }, addButton(date)) : null);
     // One-shot effects are used up once drawn.
     var cheered = state.cheered;
     state.pop = null;
@@ -352,5 +292,5 @@ Pocket.day = (function () {
     return col;
   }
 
-  return { render: render, addChoreoDialog: addChoreoDialog, state: state };
+  return { render: render, addButton: addButton, addChoreoDialog: addChoreoDialog, state: state };
 })();

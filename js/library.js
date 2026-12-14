@@ -1,11 +1,11 @@
 /* Library: everything the plan draws from, in four parts.
- *   Conditioning  the current training block, routines, the exercise library, the inbox
+ *   Conditioning  routines, and the exercise library they're made from
  *   Foundations   curricula: lists of moves, each not started → learning → solid
  *   Freestyle     the card deck
  *   Choreos       want to learn → drilling → polished
- * Nothing here is the plan itself. The weekly templates (Settings) decide
- * what happens on each day; they pull routines, curricula, cards and
- * choreos from here.
+ * Nothing here is the plan itself. You plan sessions by hand in Week; each
+ * session fills itself from here (a Conditioning session runs the routine
+ * picked for it, or your first routine if that one is gone).
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
 Pocket.screens = Pocket.screens || {};
@@ -35,7 +35,6 @@ Pocket.screens.library = (function () {
     search: "", tag: null, showArchived: false,
     open: {},        // curriculum id → showing every item
     notesOpen: {},   // choreo id → showing every fix note
-    draft: { title: "", link: "", dose: "", note: "" },   // the inbox quick-add form
     focusAfter: null // a CSS selector to focus after the next redraw
   };
   var dragId = null;  // the choreo being dragged
@@ -55,42 +54,6 @@ Pocket.screens.library = (function () {
     var seen = {};
     return list.filter(function (x) { if (!x || seen[x]) return false; seen[x] = true; return true; });
   }
-  function shortDay(wd) { return D.WEEKDAY_NAMES[wd].slice(0, 3); }
-
-  // Where something is used in the weekly templates: ["on Mon, Wed in <season>", "every day in <season>"].
-  // match(slot) is checked against every slot and its "or…" alternative.
-  function usage(data, match) {
-    var out = [];
-    (data.seasons || []).forEach(function (s) {
-      var days = D.WEEKDAYS.filter(function (wd) {
-        return ((s.week && s.week[wd]) || []).some(function (slot) { return match(slot) || (slot.alt && match(slot.alt)); });
-      });
-      if (!days.length) return;
-      out.push(days.length === 7 ? "every day in " + s.name : "on " + days.map(shortDay).join(", ") + " in " + s.name);
-    });
-    return out;
-  }
-  function usageLine(list) { return list.length ? "Used " + list.join(" · ") : "Not in any weekly template"; }
-  function routineUsage(data, id) { return usage(data, function (s) { return s.routineId === id; }); }
-  function curriculumUsage(data, id) { return usage(data, function (s) { return (s.curricula || []).indexOf(id) >= 0; }); }
-
-  // "Block 1" → "Block 2". Names that don't end in a number get a fresh name.
-  function nextName(name) {
-    var m = /^(.*?)(\d+)\s*$/.exec(name || "");
-    return m ? m[1] + (parseInt(m[2], 10) + 1) : "Next block";
-  }
-
-  // Where today falls in a training block.
-  function blockInfo(cb, today) {
-    var weeks = Math.max(1, cb.weeks || 6);
-    var end = D.addDays(cb.start, weeks * 7 - 1);
-    var day = D.diffDays(cb.start, today);
-    return {
-      weeks: weeks, end: end, week: Math.floor(day / 7) + 1,
-      before: day < 0, ended: today > end
-    };
-  }
-
   function countItems(r) {
     return (r.sections || []).reduce(function (n, s) { return n + (s.items || []).length; }, 0);
   }
@@ -141,12 +104,6 @@ Pocket.screens.library = (function () {
     return h("button", Object.assign({ type: "button", class: cls || "btn small", onclick: onclick }, attrs || {}), label);
   }
 
-  function rangeText(a, b) {
-    var md = { month: "short", day: "numeric" };
-    if (D.parse(a).getFullYear() === D.parse(b).getFullYear()) return D.pretty(a, md) + " – " + D.short(b);
-    return D.short(a) + " – " + D.short(b);
-  }
-
   // Toggle chips for tags, plus a box to add a new one. Changes `selected` in place.
   function tagPicker(selected, options) {
     var box = h("div", { class: "lib-tags" });
@@ -186,68 +143,6 @@ Pocket.screens.library = (function () {
     var t = h("textarea", Object.assign({ rows: "3" }, attrs || {}));
     t.value = value || "";
     return t;
-  }
-
-  // ---------- conditioning: the current block ----------
-
-  function blockDialog(cb, title, saveLabel) {
-    var data = S.get();
-    var ids = (cb.routineIds || []).slice();
-    var name = h("input", { type: "text", value: cb.name || "", placeholder: "e.g. Block 1" });
-    var start = h("input", { type: "date", value: cb.start || D.today() });
-    var weeks = h("input", { type: "number", min: "1", max: "52", value: String(cb.weeks || 6) });
-    var checks = data.routines.map(function (r) {
-      var box = h("input", { type: "checkbox", checked: ids.indexOf(r.id) >= 0 });
-      return { id: r.id, box: box, el: h("label", { class: "inline-check" }, box, r.name) };
-    });
-    ui.dialog(title, h("div", null,
-      ui.field("Name", name),
-      h("div", { class: "form-grid" }, ui.field("Starts", start), ui.field("Length in weeks", weeks)),
-      h("div", { class: "field" }, h("span", null, "Routines in rotation"),
-        checks.length ? h("div", { class: "lib-checks" }, checks.map(function (c) { return c.el; }))
-          : h("small", null, "No routines yet. Make one first, then add it here."))
-    ), [
-      { label: "Cancel" },
-      {
-        label: saveLabel || "Save", primary: true, onclick: function () {
-          if (!D.isYmd(start.value)) { start.focus(); return false; }
-          var n = Math.max(1, Math.min(52, parseInt(weeks.value, 10) || 6));
-          var chosen = checks.filter(function (c) { return c.box.checked; }).map(function (c) { return c.id; });
-          S.change(function (d) {
-            d.conditioningBlock = Object.assign({}, d.conditioningBlock || {}, {
-              name: name.value.trim() || "Training block", start: start.value, weeks: n, routineIds: chosen
-            });
-          });
-          ui.toast(saveLabel === "Start" ? "New block started." : "Block saved.");
-        }
-      }
-    ]);
-  }
-
-  function blockCard(data, today) {
-    var cb = data.conditioningBlock;
-    if (!cb || !D.isYmd(cb.start || "")) {
-      return h("div", { class: "card" },
-        h("h3", null, "No training block yet"),
-        h("p", { class: "muted small lib-gap" }, "A block is a few weeks (usually 6) with a set of routines in rotation."),
-        btn("Start a block", function () { blockDialog({ start: today, weeks: 6, routineIds: [] }, "Start a training block", "Start"); }, "btn small lib-gap"));
-    }
-    var b = blockInfo(cb, today);
-    var status = b.before ? "Starts " + D.short(cb.start) : b.ended ? "Finished " + D.short(b.end) : "Week " + b.week + " of " + b.weeks;
-    var rotation = (cb.routineIds || []).map(function (id) { return find(data.routines, id); }).filter(Boolean);
-    return h("div", { class: "card lib-block" + (b.ended || b.before ? "" : " hi") },
-      h("div", { class: "lib-card-head" },
-        h("div", null, h("h3", null, cb.name || "Training block"), h("p", { class: "lib-status" }, status)),
-        btn("Edit", function () { blockDialog(cb, "Edit the training block"); }, "btn small", { "aria-label": "Edit the training block" })),
-      h("p", { class: "muted small lib-gap" }, rangeText(cb.start, b.end) + " · " + b.weeks + (b.weeks === 1 ? " week" : " weeks")),
-      rotation.length
-        ? h("div", { class: "chips lib-gap" }, rotation.map(function (r) { return h("span", { class: "chip" }, r.name); }))
-        : h("p", { class: "muted small lib-gap" }, "No routines in rotation yet."),
-      b.ended ? h("div", { class: "note-box lib-done" },
-        h("p", null, "Block done: bump reps/weight or swap in 1–2 exercises from your inbox?"),
-        btn("Start the next block", function () {
-          blockDialog({ name: nextName(cb.name), start: today, weeks: b.weeks, routineIds: cb.routineIds }, "Start the next block", "Start");
-        }, "btn small primary")) : null);
   }
 
   // ---------- conditioning: routines ----------
@@ -373,33 +268,26 @@ Pocket.screens.library = (function () {
     ui.toast("Duplicated. Edit the copy to change it.");
   }
 
+  // Sessions planned with a deleted routine run the first routine instead (planner.js).
   function deleteRoutine(r) {
-    var where = routineUsage(S.get(), r.id);
+    var others = S.get().routines.filter(function (x) { return x.id !== r.id; });
     ui.confirm("Delete " + r.name + "?",
-      where.length
-        ? "It's in your weekly plan (" + where.join(" · ") + "). Those days will ask you to pick another routine."
-        : "It isn't in any weekly template.",
+      others.length ? "Conditioning sessions planned with it will run " + others[0].name + " instead."
+        : "Conditioning sessions planned with it will be empty until you make a new routine.",
       "Delete", function () {
-        S.change(function (d) {
-          d.routines = d.routines.filter(function (x) { return x.id !== r.id; });
-          if (d.conditioningBlock && d.conditioningBlock.routineIds) {
-            d.conditioningBlock.routineIds = d.conditioningBlock.routineIds.filter(function (id) { return id !== r.id; });
-          }
-        });
+        S.change(function (d) { d.routines = d.routines.filter(function (x) { return x.id !== r.id; }); });
         ui.toast("Routine deleted.");
       });
   }
 
   function routinesSection(data) {
-    var rotation = (data.conditioningBlock && data.conditioningBlock.routineIds) || [];
     var rows = data.routines.map(function (r, i) {
       var n = countItems(r);
       return h("div", { class: "row" },
         h("div", { class: "row-main" },
           h("div", null,
-            h("button", { type: "button", class: "lib-link row-title", onclick: function () { routineDialog(r); } }, r.name),
-            rotation.indexOf(r.id) >= 0 ? h("span", { class: "tag" }, "in rotation") : null),
-          h("p", { class: "row-sub" }, [r.minutes ? r.minutes + " min" : null, n + (n === 1 ? " exercise" : " exercises"), usageLine(routineUsage(data, r.id))].filter(Boolean).join(" · "))),
+            h("button", { type: "button", class: "lib-link row-title", onclick: function () { routineDialog(r); } }, r.name)),
+          h("p", { class: "row-sub" }, [r.minutes ? r.minutes + " min" : null, n + (n === 1 ? " exercise" : " exercises")].filter(Boolean).join(" · "))),
         h("div", { class: "row-actions" },
           ui.orderButtons(i, data.routines.length, function (d) { S.change(function (dd) { ui.move(dd.routines, i, d); }); }, r.name),
           btn("edit", function () { routineDialog(r); }, "text-btn lib-act", { "aria-label": "Edit " + r.name }),
@@ -409,15 +297,14 @@ Pocket.screens.library = (function () {
           ], "Options for " + r.name)));
     });
     return ui.section("Routines", {
-      hint: "Named lists of exercises. Your weekly templates choose which one runs on which day.",
+      hint: "Named lists of exercises. You pick one when you plan a Conditioning session.",
       right: btn("New routine", function () { routineDialog(null); })
-    }, rows.length ? h("div", { class: "rows" }, rows) : ui.empty("No routines yet. Make one, then put it in a weekly template in Settings."));
+    }, rows.length ? h("div", { class: "rows" }, rows) : ui.empty("No routines yet. Make one, then pick it when you plan a Conditioning session."));
   }
 
   // ---------- conditioning: the exercise library ----------
 
-  function exerciseDialog(ex, opts) {
-    opts = opts || {};
+  function exerciseDialog(ex) {
     var data = S.get();
     var w = ex ? S.clone(ex) : { id: S.uid("ex"), name: "", tags: [], note: "" };
     if (!w.tags) w.tags = [];
@@ -439,9 +326,8 @@ Pocket.screens.library = (function () {
           S.change(function (d) {
             var i = indexOf(d.exercises, w.id);
             if (i >= 0) d.exercises[i] = w; else d.exercises.push(w);
-            if (opts.inboxId) d.inbox = (d.inbox || []).filter(function (x) { return x.id !== opts.inboxId; });
           });
-          ui.toast(opts.inboxId ? "Added to your library." : (isNew ? "Exercise added." : "Exercise saved."));
+          ui.toast(isNew ? "Exercise added." : "Exercise saved.");
         }
       }
     ]);
@@ -519,106 +405,8 @@ Pocket.screens.library = (function () {
     }, h("div", { class: "toolbar lib-search" }, search, chipBox), listBox);
   }
 
-  // ---------- conditioning: the inbox ----------
-
-  function toRoutineDialog(item) {
-    var data = S.get();
-    if (!data.routines.length) { ui.toast("Make a routine first, then add this to it."); return; }
-    var sel = { routine: data.routines[0].id, section: "" };
-    var secBox = h("div");
-    var dose = h("input", { type: "text", value: item.dose || "", placeholder: "e.g. 3×10" });
-    function paintSections() {
-      secBox.innerHTML = "";
-      var secs = (find(data.routines, sel.routine) || {}).sections || [];
-      var main = secs.filter(function (s) { return !s.oneTick; })[0] || secs[0];
-      sel.section = main ? main.id : "";
-      secBox.appendChild(secs.length
-        ? ui.field("Section", ui.select(secs.map(function (s) { return { value: s.id, label: s.name || "Exercises" }; }), sel.section, function (v) { sel.section = v; }))
-        : h("p", { class: "muted small" }, "This routine has no sections yet; it gets one."));
-    }
-    paintSections();
-    ui.dialog("Add to a routine", h("div", null,
-      h("p", { class: "muted" }, "“" + item.title + "” goes into the routine and into your exercise library."),
-      ui.field("Routine", ui.select(data.routines.map(function (r) { return { value: r.id, label: r.name }; }), sel.routine, function (v) { sel.routine = v; paintSections(); })),
-      secBox,
-      ui.field("Sets and reps", dose)
-    ), [
-      { label: "Cancel" },
-      {
-        label: "Add", primary: true, onclick: function () {
-          var rName = "";
-          S.change(function (d) {
-            var ex = { id: S.uid("ex"), name: item.title, tags: [], note: [item.note, item.link].filter(Boolean).join(" ") };
-            d.exercises.push(ex);
-            var r = find(d.routines, sel.routine);
-            rName = r.name;
-            if (!r.sections) r.sections = [];
-            var sec = find(r.sections, sel.section);
-            if (!sec) { sec = newSection("Exercises"); r.sections.push(sec); }
-            sec.items.push({ id: S.uid("it"), exerciseId: ex.id, dose: dose.value.trim(), note: "" });
-            d.inbox = (d.inbox || []).filter(function (x) { return x.id !== item.id; });
-          });
-          ui.toast("Added to " + rName + ".");
-        }
-      }
-    ]);
-  }
-
-  function inboxSection(data) {
-    var f = state.draft;
-    function add() {
-      var t = f.title.trim();
-      if (!t) { var el = document.querySelector(".lib-inbox-title"); if (el) el.focus(); return; }
-      var item = { id: S.uid("in"), title: t, link: f.link.trim(), note: f.note.trim(), dose: f.dose.trim(), addedAt: D.today() };
-      state.draft = { title: "", link: "", dose: "", note: "" };
-      state.focusAfter = ".lib-inbox-title";
-      S.change(function (d) { if (!d.inbox) d.inbox = []; d.inbox.unshift(item); });
-      ui.toast("In your inbox.");
-    }
-    function inp(key, attrs) {
-      return h("input", Object.assign({
-        type: "text", value: f[key],
-        oninput: function (e) { f[key] = e.target.value; },
-        onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); add(); } }
-      }, attrs));
-    }
-    var items = data.inbox || [];
-    var form = h("div", { class: "lib-inbox-form" },
-      inp("title", { class: "lib-inbox-title", placeholder: "What did you see? e.g. Single-leg box jumps", "aria-label": "Title" }),
-      inp("link", { type: "url", placeholder: "Link (optional)", "aria-label": "Link" }),
-      inp("dose", { placeholder: "Sets/reps (optional)", "aria-label": "Sets and reps" }),
-      inp("note", { class: "lib-inbox-note", placeholder: "Note (optional)", "aria-label": "Note" }),
-      btn("Add to inbox", add, "btn small primary lib-inbox-add"));
-    var rows = items.map(function (it) {
-      var sub = [it.dose, it.note, it.addedAt ? "added " + D.pretty(it.addedAt, { month: "short", day: "numeric" }) : null].filter(Boolean).join(" · ");
-      return h("div", { class: "row lib-inbox-row" },
-        h("div", { class: "row-main" },
-          h("div", null, h("span", { class: "row-title" }, it.title), it.link ? [" ", ui.link(it.link, "link")] : null),
-          sub ? h("p", { class: "row-sub" }, sub) : null,
-          h("div", { class: "lib-inbox-actions" },
-            btn("Add to library", function () {
-              exerciseDialog({ id: S.uid("ex"), name: it.title, tags: [], note: [it.note, it.link].filter(Boolean).join(" ") }, { inboxId: it.id });
-            }, "text-btn lib-act"),
-            btn("Add to a routine…", function () { toRoutineDialog(it); }, "text-btn lib-act"))),
-        h("button", {
-          type: "button", class: "x-btn", title: "Delete", "aria-label": "Delete " + it.title,
-          onclick: function () {
-            ui.confirm("Delete this from your inbox?", "“" + it.title + "” will be gone.", "Delete", function () {
-              S.change(function (d) { d.inbox = d.inbox.filter(function (x) { return x.id !== it.id; }); });
-            });
-          }
-        }, "×"));
-    });
-    return ui.section("Inbox", { hint: "Inbox items never show up in your plan. Bring them in at the end of a block." },
-      form,
-      rows.length ? h("div", { class: "rows" }, rows) : ui.empty("Nothing in your inbox. Add reels and tips here as you find them."));
-  }
-
   function conditioningTab(root, data) {
-    var today = D.today();
-    root.appendChild(h("div", { class: "lib-top" },
-      h("div", null, ui.section("Current block", null, blockCard(data, today)), routinesSection(data)),
-      inboxSection(data)));
+    root.appendChild(routinesSection(data));
     root.appendChild(exercisesSection(data));
   }
 
@@ -648,9 +436,7 @@ Pocket.screens.library = (function () {
   }
 
   function deleteCurriculum(c) {
-    var where = curriculumUsage(S.get(), c.id);
     ui.confirm("Delete " + c.name + "?",
-      (where.length ? "It's in your weekly plan (" + where.join(" · ") + "). Those blocks will skip it. " : "") +
       "Its " + c.items.length + (c.items.length === 1 ? " item goes" : " items go") + " too.",
       "Delete", function () {
         S.change(function (d) { d.curricula = d.curricula.filter(function (x) { return x.id !== c.id; }); });
@@ -739,7 +525,6 @@ Pocket.screens.library = (function () {
         h("div", { class: "progress", role: "progressbar", "aria-label": c.name + ": " + solid + " of " + total + " solid", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100" },
           h("span", { style: { width: pct + "%" } })),
         h("span", { class: "small muted" }, solid + " of " + total + " solid" + (learning ? " · " + learning + " learning" : ""))),
-      h("p", { class: "small muted lib-used" }, usageLine(curriculumUsage(data, c.id))),
       total ? h("div", { class: "lib-items" }, shown.map(function (it, ii) { return itemRow(c, it, ii); }))
         : h("p", { class: "muted small lib-gap" }, "No items yet. Add the first one below."),
       foldable ? btn(open ? "Show fewer" : "Show all " + total, function () { state.open[c.id] = !open; Pocket.app.render(); }, "text-btn lib-act lib-gap") : null,
@@ -764,8 +549,6 @@ Pocket.screens.library = (function () {
     var data = S.get();
     var w = card ? S.clone(card) : { id: S.uid("fs"), title: "", how: "", watch: "", tags: [], archived: false };
     if (!w.tags) w.tags = [];
-    var focusTags = [];
-    (data.focuses || []).forEach(function (f) { if (f.status !== "archived") (f.tags || []).forEach(function (t) { focusTags.push(t); }); });
     var cardTags = [];
     data.freestyle.forEach(function (c) { (c.tags || []).forEach(function (t) { cardTags.push(t); }); });
     var title = h("input", { type: "text", value: w.title, placeholder: "e.g. Mirror a partner" });
@@ -775,9 +558,7 @@ Pocket.screens.library = (function () {
       ui.field("Title", title),
       ui.field("Instructions", how),
       ui.field("Watch for", watch),
-      h("div", { class: "field" }, h("span", null, "Tags"),
-        tagPicker(w.tags, uniq(focusTags.concat(cardTags.sort()))),
-        h("small", null, "A tag that matches one of a focus's tags links the card to that focus."))
+      h("div", { class: "field" }, h("span", null, "Tags"), tagPicker(w.tags, uniq(cardTags.sort())))
     ), [
       { label: "Cancel" },
       {
@@ -825,7 +606,7 @@ Pocket.screens.library = (function () {
     var archived = data.freestyle.filter(function (c) { return c.archived; });
     var add = function () { cardDialog(null); };
     root.appendChild(h("div", { class: "toolbar lib-bar" },
-      h("p", { class: "muted small" }, live.length + (live.length === 1 ? " card" : " cards") + " in the deck. Tags link cards to your focuses; “Only cards for my focuses” on Today uses them."),
+      h("p", { class: "muted small" }, live.length + (live.length === 1 ? " card" : " cards") + " in the deck."),
       h("span", { class: "lib-bar-right" },
         archived.length ? btn(state.showArchived ? "Hide archived" : "Show archived (" + archived.length + ")",
           function () { state.showArchived = !state.showArchived; Pocket.app.render(); }, "text-btn lib-act") : null,
@@ -961,7 +742,7 @@ Pocket.screens.library = (function () {
   return {
     render: render,
     // For tests:
-    _usage: usage, _nextName: nextName, _blockInfo: blockInfo, _moveChoreo: moveChoreo, _shiftChoreo: shiftChoreo,
+    _moveChoreo: moveChoreo, _shiftChoreo: shiftChoreo,
     _renumber: renumber, _listOf: listOf, _allTags: allTags, _routinesWith: routinesWith
   };
 })();

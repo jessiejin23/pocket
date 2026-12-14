@@ -63,9 +63,11 @@ Pocket.ui = (function () {
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeMenu(); closeDialog(); } });
 
   // items: [{ label, onclick, danger }] (null entries are skipped)
-  function menuButton(items, label) {
+  // opts.text / opts.className: a labelled button (e.g. "+ Add session") instead of "⋯".
+  function menuButton(items, label, opts) {
+    opts = opts || {};
     return h("button", {
-      class: "icon-btn", type: "button", "aria-label": label || "More", title: label || "More",
+      class: opts.className || "icon-btn", type: "button", "aria-label": label || "More", title: label || "More",
       onclick: function (e) {
         e.stopPropagation();
         var wasMine = openMenu && openMenu._owner === e.currentTarget;
@@ -86,7 +88,7 @@ Pocket.ui = (function () {
         m.style.top = (r.bottom + window.scrollY + 4) + "px";
         openMenu = m;
       }
-    }, "⋯");
+    }, opts.text || "⋯");
   }
 
   // ---------- dialogs ----------
@@ -161,21 +163,31 @@ Pocket.ui = (function () {
   }
 
   // A simple countdown. Keeps running while the screen redraws, because
-  // its state lives here rather than in the element.
+  // its state lives here rather than in the element. With onLength, − and +
+  // buttons (shown while it isn't running) change its length by 30 seconds.
   var timers = {};
-  function timer(id, seconds) {
+  function timer(id, seconds, onLength) {
     var t = timers[id];
     if (!t || t.total !== seconds) t = timers[id] = { total: seconds, left: seconds, running: false, endsAt: 0, iv: null };
     var face = h("span", { class: "timer-face" }, mmss(t.left));
     var btn = h("button", { type: "button", class: "btn small" }, t.running ? "Pause" : (t.left === 0 ? "Again" : (t.left < t.total ? "Resume" : "Start")));
     var reset = h("button", { type: "button", class: "btn small ghost" }, "Reset");
-    var wrap = h("span", { class: "timer" + (t.left === 0 ? " finished" : "") }, face, btn, reset);
+    var fresh = !t.running && t.left === t.total;
+    function step(by) {
+      return h("button", {
+        type: "button", class: "btn small ghost timer-step", "aria-label": (by < 0 ? "Shorter" : "Longer") + " by 30 seconds", title: (by < 0 ? "Shorter" : "Longer") + " by 30 seconds",
+        onclick: function () { onLength(Math.max(30, Math.min(1200, t.total + by))); }
+      }, by < 0 ? "−" : "+");
+    }
+    var wrap = h("span", { class: "timer" + (t.left === 0 ? " finished" : "") },
+      onLength && fresh ? step(-30) : null, face, onLength && fresh ? step(30) : null, btn, reset);
 
     function paint() {
       if (!document.body.contains(face)) return;
       face.textContent = t.left === 0 ? "Time!" : mmss(t.left);
       btn.textContent = t.running ? "Pause" : (t.left === 0 ? "Again" : (t.left < t.total ? "Resume" : "Start"));
       wrap.classList.toggle("finished", t.left === 0);
+      wrap.classList.toggle("started", t.running || t.left !== t.total);
     }
     function tick() {
       t.left = Math.max(0, Math.ceil((t.endsAt - Date.now()) / 1000));

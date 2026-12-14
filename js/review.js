@@ -16,6 +16,8 @@ Pocket.review = (function () {
   // Screen-only state: the last parse error, shown on step 3.
   var state = { error: null };
 
+  function F() { return Pocket.screens.focus; }
+
   // ---------- the draft ----------
 
   function draft() { return S.get().reviewDraft || null; }
@@ -60,73 +62,125 @@ Pocket.review = (function () {
 
   // ---------- decisions (step 4) ----------
 
-  function current(data) {
-    return (data.focuses || []).filter(function (f) { return f.status === "active" || f.status === "onDeck"; })
-      .sort(function (a, b) { return (a.status === b.status ? 0 : a.status === "active" ? -1 : 1) || (a.order || 0) - (b.order || 0); });
-  }
+  // decisions: {
+  //   states:    one per suggestion: "accepted", "skipped", or null (not decided: skipped at the end)
+  //   edited:    one per suggestion: { title, why } once you've edited it, else null
+  //   keep:      { focusId: true | false }   Keep / Archive for your current focuses
+  //   order:     the list as you arranged it: "s:<index>" for a suggestion, "f:<id>" for a current focus
+  //   strengths: one per parsed.strengths: true, false or null
+  //   resolved:  one per parsed.resolved: true, false or null
+  // }
+  // A current focus with the same title as a suggestion you haven't skipped
+  // isn't shown: the suggestion updates it.
 
-  // decisions: { states: ["accepted"|"skipped"|null], edited: [focus|null], keep: { id: bool }, strengths: [bool|null], resolved: [bool|null] }
-  function freshDecisions(parsed) {
+  function current(data) { return Pocket.planner.focusList(data); }
+
+  function freshDecisions(parsed, data) {
+    var cur = current(data), used = {}, order = [];
+    parsed.focuses.forEach(function (p, i) {
+      order.push("s:" + i);
+      // Your focus with the same title waits under it, for if you skip the suggestion.
+      var m = matchOf(cur, p.title, used);
+      if (m) { used[m.id] = true; order.push("f:" + m.id); }
+    });
+    cur.forEach(function (f) { if (!used[f.id]) order.push("f:" + f.id); });
     return {
       states: parsed.focuses.map(function () { return null; }),
       edited: parsed.focuses.map(function () { return null; }),
       keep: {},
+      order: order,
       strengths: parsed.strengths.map(function () { return null; }),
       resolved: parsed.resolved.map(function () { return null; })
     };
   }
 
+  // Decisions from an older draft (or none yet) start afresh.
+  function usable(dec, parsed) {
+    return !!dec && Array.isArray(dec.order) && Array.isArray(dec.states) && dec.states.length === parsed.focuses.length &&
+      Array.isArray(dec.edited) && !!dec.keep && Array.isArray(dec.strengths) && Array.isArray(dec.resolved);
+  }
+
   function setDecision(fn) {
-    S.change(function (data) { if (data.reviewDraft && data.reviewDraft.decisions) fn(data.reviewDraft.decisions); });
+    S.change(function (data) {
+      var x = data.reviewDraft;
+      if (x && x.decisions) fn(x.decisions, data, x.parsed);
+    });
   }
 
   function suggestionFor(parsed, dec, i) { return dec.edited[i] || parsed.focuses[i]; }
 
-  // The current focus a suggestion updates (same title), if any.
-  function matchOf(list, title) {
-    return list.filter(function (f) { return R.sameTitle(f.title, title); })[0] || null;
+  function matchOf(list, title, taken) {
+    return list.filter(function (f) { return !taken[f.id] && R.sameTitle(f.title, title); })[0] || null;
   }
 
-  function acceptedMatchIds(data, parsed, dec) {
-    var ids = {}, cur = current(data);
-    parsed.focuses.forEach(function (p, i) {
-      if (dec.states[i] !== "accepted") return;
-      var s = suggestionFor(parsed, dec, i);
-      var m = matchOf(cur, s.title) || matchOf(cur, p.title);
+  // The order as you arranged it, without focuses that have gone, plus any added since.
+  function orderOf(data, parsed, dec) {
+    var ids = {}, seen = {};
+    current(data).forEach(function (f) { ids[f.id] = true; });
+    var out = dec.order.filter(function (k) {
+      if (seen[k]) return false;
+      seen[k] = true;
+      return k.indexOf("f:") === 0 ? !!ids[k.slice(2)] : +k.slice(2) < parsed.focuses.length;
+    });
+    parsed.focuses.forEach(function (p, i) { if (!seen["s:" + i]) out.push("s:" + i); });
+    current(data).forEach(function (f) { if (!seen["f:" + f.id]) out.push("f:" + f.id); });
+    return out;
+  }
+
+  // Current focuses a suggestion updates: { id: true }. Only accepted
+  // suggestions count when acceptedOnly; otherwise all but skipped ones.
+  function updatedIds(data, parsed, dec, order, acceptedOnly) {
+    var cur = current(data), ids = {};
+    order.forEach(function (k) {
+      if (k.indexOf("s:") !== 0) return;
+      var i = +k.slice(2), st = dec.states[i];
+      if (st === "skipped" || (acceptedOnly && st !== "accepted")) return;
+      var m = matchOf(cur, suggestionFor(parsed, dec, i).title, ids) || matchOf(cur, parsed.focuses[i].title, ids);
       if (m) ids[m.id] = true;
     });
     return ids;
   }
 
-  function resolvedMatch(parsed, dec, f) {
-    return parsed.resolved.some(function (r, i) { return dec.resolved[i] && R.sameTitle(r.title, f.title); });
+  // Did Claude list this focus as resolved? With `dec`: only if you accepted that.
+  function listedResolved(parsed, f, dec) {
+    return parsed.resolved.some(function (r, i) { return (!dec || dec.resolved[i]) && R.sameTitle(r.title, f.title); });
   }
 
-  function keeps(data, parsed, dec, f) {
+  // Kept unless you archive it, or it's one you accepted as resolved.
+  function keeps(parsed, dec, f) {
     if (Object.prototype.hasOwnProperty.call(dec.keep, f.id)) return dec.keep[f.id];
-    return !resolvedMatch(parsed, dec, f);
+    return !listedResolved(parsed, f, dec);
   }
 
   function finish() {
     var d = draft();
     var data = S.get();
     var parsed = d.parsed, dec = d.decisions;
-    var keep = {};
-    current(data).forEach(function (f) { keep[f.id] = keeps(data, parsed, dec, f); });
+    var order = orderOf(data, parsed, dec);
+    var updated = updatedIds(data, parsed, dec, order, true);
+    var byId = {};
+    current(data).forEach(function (f) { byId[f.id] = f; });
+    var list = [];
+    order.forEach(function (k) {
+      if (k.indexOf("s:") === 0) {
+        var i = +k.slice(2);
+        if (dec.states[i] !== "accepted") return;
+        var s = suggestionFor(parsed, dec, i);
+        list.push({ suggestion: i, title: s.title, why: s.why });
+        return;
+      }
+      var f = byId[k.slice(2)];
+      if (f && !updated[f.id] && keeps(parsed, dec, f)) list.push({ id: f.id });
+    });
     var result;
     S.quiet(function (data) {
       result = R.applyReview(data, {
         date: D.today(), notes: d.notes, extra: d.extra, prompt: d.prompt, response: d.response, parsed: parsed,
-        decisions: {
-          focuses: parsed.focuses.map(function (p, i) { return dec.states[i] === "accepted" ? suggestionFor(parsed, dec, i) : null; }),
-          keep: keep,
-          strengths: dec.strengths.map(Boolean),
-          resolved: dec.resolved.map(Boolean)
-        }
+        decisions: { focuses: list, strengths: dec.strengths.map(Boolean), resolved: dec.resolved.map(Boolean) }
       });
     });
     location.hash = "#focus/review/" + encodeURIComponent(result.review.id);
-    ui.toast(result.messages.length ? "Review saved. A few focuses moved to fit." : "Review saved.");
+    ui.toast("Review saved.");
   }
 
   // ---------- pieces ----------
@@ -200,7 +254,7 @@ Pocket.review = (function () {
         var x = data.reviewDraft;
         var same = x.parsed && JSON.stringify(x.parsed) === JSON.stringify(res.value);
         x.parsed = res.value;
-        if (!same || !x.decisions) x.decisions = freshDecisions(res.value);
+        if (!same || !usable(x.decisions, res.value)) x.decisions = freshDecisions(res.value, data);
         x.step = 4;
       });
       window.scrollTo(0, 0);
@@ -221,62 +275,73 @@ Pocket.review = (function () {
     ];
   }
 
-  function choice(label, on, onclick, primary) {
+  function choice(label, on, onclick) {
     return h("button", { type: "button", class: "btn small" + (on ? " primary" : ""), "aria-pressed": on ? "true" : "false", onclick: onclick }, label);
   }
 
-  function suggestionCard(data, parsed, dec, i) {
+  function suggestionCard(parsed, dec, i, tools) {
     var s = suggestionFor(parsed, dec, i);
     var st = dec.states[i];
-    var match = matchOf(current(data), s.title) || matchOf(current(data), parsed.focuses[i].title);
-    return h("article", { class: "card rv-sugg" + (st === "accepted" ? " hi" : "") + (st === "skipped" ? " rv-skipped" : "") },
-      h("div", { class: "rv-sugg-head" },
-        h("h3", null, s.title),
-        h("div", { class: "fc-tags" },
-          h("span", { class: "tag" }, s.status === "active" ? "active" : "on deck"),
-          h("span", { class: "tag fc-sev-" + s.severity }, s.severity),
-          h("span", { class: "tag" }, s.trend),
-          dec.edited[i] ? h("span", { class: "tag" }, "edited") : null)),
-      match ? h("p", { class: "small rv-match" }, "Updates your current focus “" + match.title + "”.") : null,
-      s.inClassCue ? h("p", { class: "fc-cue" }, h("b", null, "In class: "), s.inClassCue) : null,
-      s.why ? h("p", { class: "fc-why" }, s.why) : null,
-      s.rootCause ? h("p", { class: "fc-root" }, h("b", null, "Root cause: "), s.rootCause) : null,
-      s.drills.length ? h("ul", { class: "rv-drills" }, s.drills.map(function (x) { return h("li", null, x); })) : null,
-      h("div", { class: "rv-choice" },
-        choice("Accept", st === "accepted", function () { setDecision(function (d) { d.states[i] = d.states[i] === "accepted" ? null : "accepted"; }); }),
+    function toggle(to) { return function () { setDecision(function (d) { d.states[i] = d.states[i] === to ? null : to; }); }; }
+    return F().card(s.title, s.why, {
+      cls: st === "accepted" ? "hi" : (st === "skipped" ? "rv-out" : ""),
+      tools: tools,
+      after: h("div", { class: "rv-choice" },
+        choice("Accept", st === "accepted", toggle("accepted")),
         h("button", {
           type: "button", class: "btn small", onclick: function () {
-            Pocket.screens.focus.focusDialog({
-              title: s.title, cue: s.inClassCue, why: s.why, rootCause: s.rootCause, drills: s.drills,
-              severity: s.severity, trend: s.trend, status: s.status, tags: match ? match.tags : []
-            }, function (f) {
+            F().focusDialog({ title: s.title, why: s.why }, function (f) {
               setDecision(function (d) {
-                d.edited[i] = { title: f.title, status: f.status, trend: f.trend === "resolved" ? "ongoing" : f.trend, severity: f.severity, why: f.why, rootCause: f.rootCause, inClassCue: f.cue, drills: f.drills };
+                d.edited[i] = { title: f.title, why: f.why };
                 d.states[i] = "accepted";
               });
-            }, { title: "Edit this suggestion", saveLabel: "Accept", askStatus: true });
+            }, { title: "Edit this suggestion", saveLabel: "Accept" });
           }
         }, "Edit"),
-        choice("Skip", st === "skipped", function () { setDecision(function (d) { d.states[i] = d.states[i] === "skipped" ? null : "skipped"; }); })));
+        choice("Skip", st === "skipped", toggle("skipped")))
+    });
   }
 
-  function currentList(data, parsed, dec) {
-    var list = current(data);
-    var updated = acceptedMatchIds(data, parsed, dec);
-    if (!list.length) return h("p", { class: "muted small" }, "You have no active or on-deck focuses right now.");
-    return h("div", { class: "rows" }, list.map(function (f) {
-      var keep = keeps(data, parsed, dec, f);
-      var right = updated[f.id]
-        ? h("span", { class: "small rv-updated" }, "updated by a suggestion")
-        : h("div", { class: "rv-choice" },
-          choice("Keep", keep, function () { setDecision(function (d) { d.keep[f.id] = true; }); }),
-          choice("Let go", !keep, function () { setDecision(function (d) { d.keep[f.id] = false; }); }));
-      return h("div", { class: "row" + (!keep && !updated[f.id] ? " rv-letgo" : "") },
-        h("div", { class: "row-main" },
-          h("div", { class: "row-title" }, f.title),
-          h("div", { class: "row-sub" }, (f.status === "active" ? "active" : "on deck") + " · " + (f.trend || "new") +
-            (resolvedMatch(parsed, dec, f) ? " · marked resolved" : ""))),
-        right);
+  function currentCard(parsed, dec, f, tools) {
+    var keep = keeps(parsed, dec, f);
+    function set(v) { return function () { setDecision(function (d) { d.keep[f.id] = v; }); }; }
+    return F().card(f.title, f.why, {
+      cls: keep ? "hi" : "rv-out",
+      tools: tools,
+      before: h("p", { class: "rv-label" }, listedResolved(parsed, f) ? "Your current focus. Claude says it's resolved." : "Your current focus."),
+      after: h("div", { class: "rv-choice" }, choice("Keep", keep, set(true)), choice("Archive", !keep, set(false)))
+    });
+  }
+
+  // Claude's suggestions in ranked order, then your current focuses it didn't
+  // suggest, all in one list you can reorder.
+  function decideList(data, parsed, dec) {
+    var order = orderOf(data, parsed, dec);
+    var hidden = updatedIds(data, parsed, dec, order, false);
+    var byId = {};
+    current(data).forEach(function (f) { byId[f.id] = f; });
+    var keys = order.filter(function (k) { return k.indexOf("s:") === 0 || !hidden[k.slice(2)]; });
+    if (!keys.length) return h("p", { class: "muted small" }, "Claude didn't suggest any focuses, and you have none right now.");
+
+    function drop(from, to, after) {
+      setDecision(function (d, data, parsed) { d.order = F().moveKey(orderOf(data, parsed, d), from, to, after); });
+    }
+    function shift(k, delta) {
+      var other = keys[keys.indexOf(k) + delta];
+      if (!other) return;
+      setDecision(function (d, data, parsed) {
+        var o = orderOf(data, parsed, d), a = o.indexOf(k), b = o.indexOf(other);
+        o[a] = other; o[b] = k;
+        d.order = o;
+      });
+    }
+
+    return h("div", { class: "fc-list rv-list" }, keys.map(function (k, j) {
+      var isSugg = k.indexOf("s:") === 0;
+      var title = isSugg ? suggestionFor(parsed, dec, +k.slice(2)).title : byId[k.slice(2)].title;
+      var tools = ui.orderButtons(j, keys.length, function (delta) { shift(k, delta); }, title);
+      var el = isSugg ? suggestionCard(parsed, dec, +k.slice(2), tools) : currentCard(parsed, dec, byId[k.slice(2)], tools);
+      return F().sortable(el, k, "review", drop);
     }));
   }
 
@@ -294,7 +359,11 @@ Pocket.review = (function () {
 
   function stepDecide(d) {
     var data = S.get();
-    var parsed = d.parsed, dec = d.decisions || freshDecisions(parsed);
+    var parsed = d.parsed, dec = d.decisions;
+    if (!usable(dec, parsed)) {
+      dec = freshDecisions(parsed, data);
+      S.quiet(function (data) { if (data.reviewDraft) data.reviewDraft.decisions = dec; });
+    }
     var undecided = dec.states.filter(function (x) { return !x; }).length;
     var accepted = dec.states.filter(function (x) { return x === "accepted"; }).length;
     return [
@@ -302,23 +371,20 @@ Pocket.review = (function () {
       parsed.summary ? h("div", { class: "card soft rv-summary" },
         h("p", null, parsed.summary),
         parsed.connections ? h("p", { class: "muted small rv-connections" }, parsed.connections) : null) : null,
-      h("div", { class: "rv-decide" },
-        h("div", null,
-          h("h3", { class: "rv-sub" }, "Suggested focuses"),
-          parsed.focuses.length
-            ? parsed.focuses.map(function (p, i) { return suggestionCard(data, parsed, dec, i); })
-            : h("p", { class: "muted small" }, "No focuses suggested. Your current ones stay unless you let them go.")),
-        h("div", null,
-          h("h3", { class: "rv-sub" }, "Your current focuses"),
-          currentList(data, parsed, dec),
-          h("h3", { class: "rv-sub" }, "Resolved"),
-          pairRows(parsed.resolved, dec.resolved, "resolved", "Nothing marked resolved this time."),
-          h("h3", { class: "rv-sub" }, "New strengths"),
-          pairRows(parsed.strengths, dec.strengths, "strengths", "No new strengths suggested."))),
+      h("div", { class: "rv-part" },
+        h("h3", { class: "rv-sub" }, "Your focuses"),
+        h("p", { class: "muted small rv-lead" }, "Claude's suggestions come first, most important first: accept, edit or skip each one. Your current focuses it didn't suggest are below them: keep or archive them. Drag to put the list in the order you want."),
+        decideList(data, parsed, dec)),
+      h("div", { class: "rv-part" },
+        h("h3", { class: "rv-sub" }, "Resolved"),
+        pairRows(parsed.resolved, dec.resolved, "resolved", "Nothing marked resolved this time.")),
+      h("div", { class: "rv-part" },
+        h("h3", { class: "rv-sub" }, "New strengths"),
+        pairRows(parsed.strengths, dec.strengths, "strengths", "No new strengths suggested.")),
       h("p", { class: "muted small rv-finish-note" },
         accepted + " of " + parsed.focuses.length + " suggestions accepted" +
         (undecided ? "; " + undecided + " not decided yet will be skipped" : "") +
-        ". Focuses you let go move to past focuses. Active and on deck hold 3 each."),
+        ". Focuses you archive go to Archived on the Focus tab."),
       nav({ onclick: function () { goStep(3); } }, h("button", { type: "button", class: "btn primary", onclick: finish }, "Finish review"))
     ];
   }
@@ -339,7 +405,7 @@ Pocket.review = (function () {
   function renderSaved(root, id) {
     var data = S.get();
     var r = (data.reviews || []).filter(function (x) { return x.id === id; })[0];
-    var back = Pocket.screens.focus.hashLink("#focus", "text-btn", "← Back to Focus");
+    var back = F().hashLink("#focus", "text-btn", "← Back to Focus");
     if (!r) {
       root.appendChild(h("div", { class: "rv" }, ui.screenHead("Review"), ui.empty("That review isn't here any more.", back)));
       return;
@@ -352,7 +418,6 @@ Pocket.review = (function () {
       h("div", { class: "card soft rv-summary" },
         h("p", null, r.summary || "No summary was saved."),
         r.parsed && r.parsed.connections ? h("p", { class: "muted small rv-connections" }, r.parsed.connections) : null),
-      (r.messages || []).length ? h("div", { class: "note-box" }, r.messages.map(function (m) { return h("p", null, m); })) : null,
       acc.focuses || acc.strengths || acc.resolved
         ? h("div", { class: "rv-accepted-grid" },
           namesBlock("Focuses you accepted", acc.focuses),
@@ -386,8 +451,8 @@ Pocket.review = (function () {
     var step = d.step || 1;
     if (step >= 4 && !d.parsed) step = 3;
     var body = step === 1 ? stepNotes(d) : step === 2 ? stepPrompt(d) : step === 3 ? stepReply(d) : stepDecide(d);
-    root.appendChild(h("div", { class: "rv" + (step === 4 ? " rv-wide" : "") },
-      h("p", { class: "rv-back" }, Pocket.screens.focus.hashLink("#focus", "text-btn", "← Focus")),
+    root.appendChild(h("div", { class: "rv" },
+      h("p", { class: "rv-back" }, F().hashLink("#focus", "text-btn", "← Focus")),
       ui.screenHead("Review", "About 10 minutes. Your draft saves as you go."),
       stepper(step),
       h("div", { class: "rv-body" }, body)));

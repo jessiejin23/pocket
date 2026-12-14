@@ -1,31 +1,27 @@
-/* Focus: what you're working on and why. Active focuses (at most 3), the
- * next ones on deck (at most 3), your strengths, the Big Picture goal chart,
- * past focuses, and your reviews. The review flow itself is in review.js;
- * #focus/review and #focus/review/<id> are handed to it.
+/* Focus: what you're working on and why. One ranked list of focuses (each
+ * just a title and a why; the top 3 are highlighted), your strengths, the Big
+ * Picture goal chart, and your reviews. The review flow itself is in
+ * review.js; #focus/review and #focus/review/<id> are handed to it.
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
 Pocket.screens = Pocket.screens || {};
 
 Pocket.screens.focus = (function () {
-  var ui = Pocket.ui, h = ui.h, S = Pocket.store, D = Pocket.dates;
+  var ui = Pocket.ui, h = ui.h, S = Pocket.store, D = Pocket.dates, P = Pocket.planner;
 
-  var MAX = 3;   // active and on deck each hold this many
-  var SEVERITIES = [{ value: "high", label: "High" }, { value: "medium", label: "Medium" }, { value: "low", label: "Low" }];
-  var TRENDS = [{ value: "new", label: "New" }, { value: "ongoing", label: "Ongoing" }, { value: "improving", label: "Improving" }];
-  var STATUS_NAME = { active: "active", onDeck: "on deck", archived: "past" };
+  var TOP = 3;          // how many are highlighted
+  var MAX_LINES = 4;    // a why is at most this many lines
+  var WHY_HINT = "Up to 4 lines: what the problem is, what it looks like, and what's causing it.";
   // Grid positions 0–8 of a 3×3, skipping the centre (4), map to list indexes 0–7.
   var AROUND = [0, 1, 2, 3, null, 4, 5, 6, 7];
 
   // Screen-only state.
-  var state = { bigOpen: null };
+  var state = { bigOpen: null, archivedOpen: false };
 
   // ---------- reading ----------
 
-  function byOrder(a, b) { return (a.order || 0) - (b.order || 0); }
-  function withStatus(data, status) {
-    return (data.focuses || []).filter(function (f) { return f.status === status; }).sort(byOrder);
-  }
   function find(data, id) { return (data.focuses || []).filter(function (f) { return f.id === id; })[0] || null; }
+  function archived(data) { return (data.focuses || []).filter(function (f) { return f.archived; }); }
 
   // A link within Pocket (#focus/review…). Set directly, so it doesn't depend
   // on h()'s check for outside links.
@@ -35,203 +31,197 @@ Pocket.screens.focus = (function () {
     return a;
   }
 
+  // ---------- reordering by dragging (also used by the review flow) ----------
+
+  // keys with `from` moved just before (or after) `to`. Returns a new list.
+  function moveKey(keys, from, to, after) {
+    if (from === to || keys.indexOf(from) < 0 || keys.indexOf(to) < 0) return keys.slice();
+    var out = keys.filter(function (k) { return k !== from; });
+    out.splice(out.indexOf(to) + (after ? 1 : 0), 0, from);
+    return out;
+  }
+
+  var dragging = null;   // { key, group } while a card is being dragged
+
+  // Make a card draggable within its group. Dropping another card on it calls
+  // onDrop(fromKey, thisKey, after): after is true on the card's lower half.
+  function sortable(el, key, group, onDrop) {
+    el.setAttribute("draggable", "true");
+    function after(e) { var r = el.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; }
+    function unmark() { el.classList.remove("fc-drop-before"); el.classList.remove("fc-drop-after"); }
+    function mine() { return dragging && dragging.group === group && dragging.key !== key; }
+    el.addEventListener("dragstart", function (e) {
+      dragging = { key: key, group: group };
+      el.classList.add("dragging");
+      try { e.dataTransfer.setData("text/plain", key); e.dataTransfer.effectAllowed = "move"; } catch (err) { /* older browsers */ }
+    });
+    el.addEventListener("dragend", function () { dragging = null; el.classList.remove("dragging"); });
+    el.addEventListener("dragover", function (e) {
+      if (!mine()) return;
+      e.preventDefault();
+      var a = after(e);
+      el.classList.toggle("fc-drop-after", a);
+      el.classList.toggle("fc-drop-before", !a);
+    });
+    el.addEventListener("dragleave", function (e) { if (!el.contains(e.relatedTarget)) unmark(); });
+    el.addEventListener("drop", function (e) {
+      unmark();
+      if (!mine()) return;
+      e.preventDefault();
+      var from = dragging.key;
+      dragging = null;
+      onDrop(from, key, after(e));
+    });
+    return el;
+  }
+
+  // ---------- a focus card (also used by the review flow) ----------
+
+  // The title and the why. opts: { cls, tools (right of the title), before, after }
+  function card(title, why, opts) {
+    opts = opts || {};
+    return h("article", { class: "card fc-card" + (opts.cls ? " " + opts.cls : "") },
+      opts.before || null,
+      h("div", { class: "fc-card-head" }, h("h3", null, title), opts.tools ? h("div", { class: "fc-tools" }, opts.tools) : null),
+      why ? h("p", { class: "fc-text" }, why) : null,
+      opts.after || null);
+  }
+
   // ---------- the focus editor (also used by the review flow) ----------
 
-  // initial: { title, why, rootCause, cue, drills, severity, trend, tags, status }
-  // opts: { title, saveLabel, askStatus } — onSave(fields) returns false to keep the dialog open.
+  // initial: { title, why }. opts: { title, saveLabel }.
+  // onSave({ title, why }) returns false to keep the dialog open.
   function focusDialog(initial, onSave, opts) {
     opts = opts || {};
     initial = initial || {};
-    var f = {
-      title: h("input", { type: "text", value: initial.title || "", placeholder: "Short name" }),
-      cue: h("input", { type: "text", value: initial.cue || "", placeholder: "One short line to think about in class" }),
-      why: h("textarea", { rows: "3", placeholder: "What you noticed, and where" }),
-      rootCause: h("input", { type: "text", value: initial.rootCause || "", placeholder: "optional" }),
-      drills: h("textarea", { rows: "4", placeholder: "One drill per line" }),
-      severity: ui.select(SEVERITIES, initial.severity || "medium"),
-      trend: ui.select(TRENDS.concat(initial.trend === "resolved" ? [{ value: "resolved", label: "Resolved" }] : []), initial.trend || "new"),
-      tags: h("input", { type: "text", value: (initial.tags || []).join(", "), placeholder: "e.g. arms, texture" }),
-      status: ui.select([{ value: "active", label: "Active" }, { value: "onDeck", label: "On deck" }], initial.status === "onDeck" ? "onDeck" : "active")
-    };
-    f.why.value = initial.why || "";
-    f.drills.value = ui.fromLines(initial.drills);
+    var title = h("input", { type: "text", value: initial.title || "", placeholder: "Short name" });
+    var why = h("textarea", { rows: "5" });
+    why.value = initial.why || "";
+    var msg = h("p", { class: "fc-msg", role: "alert", hidden: true });
+    function say(text, el) { msg.textContent = text; msg.hidden = false; el.focus(); return false; }
     ui.dialog(opts.title || "Edit focus", h("div", null,
-      ui.field("Title", f.title),
-      ui.field("In-class cue", f.cue),
-      ui.field("Why", f.why),
-      ui.field("Root cause", f.rootCause),
-      ui.field("Drills", f.drills),
-      h("div", { class: "form-grid" },
-        ui.field("Severity", f.severity),
-        ui.field("Trend", f.trend),
-        opts.askStatus ? ui.field("Put it", f.status) : null),
-      ui.field("Tags", f.tags, "Separate with commas. Freestyle cards with a matching tag count as cards for this focus.")
+      ui.field("Title", title),
+      ui.field("Why", why, WHY_HINT),
+      msg
     ), [
       { label: "Cancel" },
       {
         label: opts.saveLabel || "Save", primary: true, onclick: function () {
-          var title = f.title.value.trim();
-          if (!title) { f.title.focus(); return false; }
-          return onSave({
-            title: title, cue: f.cue.value.trim(), why: f.why.value.trim(), rootCause: f.rootCause.value.trim(),
-            drills: ui.toLines(f.drills.value), severity: f.severity.value, trend: f.trend.value,
-            tags: f.tags.value.split(",").map(function (t) { return t.trim(); }).filter(Boolean),
-            status: f.status.value
-          });
+          var t = title.value.trim();
+          if (!t) return say("Give it a title.", title);
+          var lines = ui.toLines(why.value);
+          if (lines.length > MAX_LINES) return say("That's " + lines.length + " lines. Keep the why to " + MAX_LINES + " lines or fewer.", why);
+          return onSave({ title: t, why: lines.join("\n") });
         }
       }
     ], { wide: true });
   }
 
-  // ---------- moving focuses between active, on deck and past ----------
+  // ---------- changing the list ----------
 
-  // Pick one from a list: onPick(focus). Cancel does nothing.
-  function chooseDialog(title, message, list, onPick) {
-    ui.dialog(title, h("div", null,
-      h("p", { class: "muted" }, message),
-      h("div", { class: "fc-choose" }, list.map(function (x) {
-        return h("button", { type: "button", class: "btn", onclick: function () { ui.closeDialog(); onPick(x); } }, x.title);
-      }))
-    ), [{ label: "Cancel" }]);
-  }
-
-  // moves: [[focus, status, order?]]. A focus not yet in the data is added.
-  // order 0 puts it first; no order puts it last. Lists are renumbered after.
-  function commit(moves, message) {
+  // fn(list) rearranges your (not archived) focuses in place; archived ones stay after them.
+  function rearrange(fn) {
     S.change(function (data) {
-      moves.forEach(function (m) {
-        var f = find(data, m[0].id);
-        if (!f) { f = m[0]; data.focuses.push(f); }
-        var status = m[1];
-        if (f.status !== status) {
-          f.status = status;
-          f.archivedAt = status === "archived" ? D.today() : null;
-          f.order = m[2] != null ? m[2] - 0.5 : 1000;
-        } else if (m[2] != null) f.order = m[2] - 0.5;
-      });
-      ["active", "onDeck", "archived"].forEach(function (st) {
-        withStatus(data, st).forEach(function (f, i) { f.order = i + 1; });
-      });
-    });
-    if (message) ui.toast(message);
-  }
-
-  // Put a focus into a list, asking about the caps when a list is full.
-  function place(focus, status) {
-    var data = S.get();
-    function others(st) { return withStatus(data, st).filter(function (x) { return x.id !== focus.id; }); }
-    if (status === "archived") return commit([[focus, "archived"]], "Moved to past focuses.");
-    if (status === "onDeck") {
-      var deck = others("onDeck");
-      if (deck.length < MAX) return commit([[focus, "onDeck"]]);
-      return chooseDialog("On deck is full", "On deck holds 3. Which one should be archived to make room?", deck, function (out) {
-        commit([[focus, "onDeck", out.order], [out, "archived"]], out.title + " moved to past focuses.");
-      });
-    }
-    var active = others("active");
-    if (active.length < MAX) return commit([[focus, "active"]]);
-    chooseDialog("Already 3 active", "You already have 3 active focuses. Which one moves to on deck?", active, function (out) {
-      var deck = others("onDeck");
-      if (deck.length < MAX) return commit([[focus, "active", out.order], [out, "onDeck", 0]], out.title + " is on deck now.");
-      chooseDialog("On deck is full", "On deck holds 3 too. Which one should be archived?", deck, function (arch) {
-        commit([[focus, "active", out.order], [out, "onDeck", 0], [arch, "archived"]], out.title + " is on deck; " + arch.title + " is in past focuses.");
-      });
+      var list = P.focusList(data);
+      fn(list);
+      data.focuses = list.concat(archived(data));
     });
   }
 
-  function reorder(focus, delta) {
-    S.change(function (data) {
-      var list = withStatus(data, focus.status);
-      var i = list.map(function (x) { return x.id; }).indexOf(focus.id);
-      if (ui.move(list, i, delta)) list.forEach(function (x, j) { x.order = j + 1; });
+  function moveFocus(fromId, toId, after) {
+    rearrange(function (list) {
+      var byId = {};
+      list.forEach(function (f) { byId[f.id] = f; });
+      moveKey(list.map(function (f) { return f.id; }), fromId, toId, after).forEach(function (id, i) { list[i] = byId[id]; });
     });
+  }
+
+  function addFocus() {
+    focusDialog({}, function (fields) {
+      rearrange(function (list) { list.push({ id: S.uid("fc"), title: fields.title, why: fields.why, archived: false }); });
+    }, { title: "Add a focus", saveLabel: "Add" });
   }
 
   function editFocus(focus) {
     focusDialog(focus, function (fields) {
       S.change(function (data) {
         var f = find(data, focus.id);
-        if (!f) return;
-        ["title", "cue", "why", "rootCause", "drills", "severity", "trend", "tags"].forEach(function (k) { f[k] = fields[k]; });
+        if (f) { f.title = fields.title; f.why = fields.why; }
       });
     });
   }
 
-  function addFocus(status) {
-    focusDialog({ status: status || "active", trend: "new", severity: "medium" }, function (fields) {
-      var f = {
-        id: S.uid("fc"), status: "new", order: 1000, title: fields.title, severity: fields.severity, trend: fields.trend,
-        why: fields.why, rootCause: fields.rootCause, cue: fields.cue, drills: fields.drills, tags: fields.tags,
-        since: D.today(), archivedAt: null
-      };
-      setTimeout(function () { place(f, fields.status); }, 0);
-    }, { title: "Add a focus", saveLabel: "Add", askStatus: true });
+  // Archived ones go last, so the newest archived is at the very end.
+  function archive(focus) {
+    S.change(function (data) {
+      var f = find(data, focus.id);
+      if (!f) return;
+      f.archived = true;
+      data.focuses = data.focuses.filter(function (x) { return x !== f; }).concat([f]);
+    });
+    ui.toast("Archived. It's under Archived, below your list.");
   }
 
-  // ---------- pieces ----------
-
-  function tags(f) {
-    return [
-      f.severity ? h("span", { class: "tag fc-sev-" + f.severity }, f.severity) : null,
-      f.trend ? h("span", { class: "tag" }, f.trend) : null
-    ];
+  function bringBack(focus) {
+    S.change(function (data) {
+      var f = find(data, focus.id);
+      if (!f) return;
+      f.archived = false;
+      data.focuses = P.focusList(data).filter(function (x) { return x !== f; }).concat([f], archived(data));
+    });
+    ui.toast("Back on your list, at the bottom.");
   }
 
-  function focusMenu(f, count, i) {
-    return ui.menuButton([
-      { label: "Edit", onclick: function () { editFocus(f); } },
-      f.status === "active" ? { label: "Move to on deck", onclick: function () { place(f, "onDeck"); } } : null,
-      f.status === "onDeck" ? { label: "Make active", onclick: function () { place(f, "active"); } } : null,
-      i > 0 ? { label: "Move up", onclick: function () { reorder(f, -1); } } : null,
-      i < count - 1 ? { label: "Move down", onclick: function () { reorder(f, 1); } } : null,
-      { label: "Archive", onclick: function () { place(f, "archived"); } }
-    ], "Options for " + f.title);
+  // ---------- the list ----------
+
+  function focusCard(f, i, count) {
+    return sortable(card(f.title, f.why, {
+      cls: i < TOP ? "hi" : "fc-quiet",
+      tools: [
+        ui.orderButtons(i, count, function (d) { rearrange(function (list) { ui.move(list, i, d); }); }, f.title),
+        ui.menuButton([
+          { label: "Edit", onclick: function () { editFocus(f); } },
+          { label: "Archive", onclick: function () { archive(f); } }
+        ], "Options for " + f.title)
+      ]
+    }), f.id, "focus", moveFocus);
   }
 
-  function activeCard(f, i, count) {
-    return h("article", { class: "card hi fc-card" },
-      h("div", { class: "fc-card-head" },
-        h("div", { class: "fc-card-title" }, h("span", { class: "fc-num" }, String(i + 1)), h("h3", null, f.title)),
-        focusMenu(f, count, i)),
-      h("div", { class: "fc-tags" }, tags(f)),
-      f.cue ? h("p", { class: "fc-cue" }, h("b", null, "In class: "), f.cue) : null,
-      f.why ? h("p", { class: "fc-why" }, f.why) : null,
-      f.rootCause ? h("p", { class: "fc-root" }, h("b", null, "Root cause: "), f.rootCause) : null,
-      f.drills && f.drills.length ? h("div", { class: "fc-drills" },
-        h("p", { class: "fc-label" }, "Drills"),
-        h("ul", null, f.drills.map(function (d) { return h("li", null, d); }))) : null,
-      f.tags && f.tags.length ? h("div", { class: "chips fc-chips", title: "Freestyle cards with these tags count as cards for this focus" },
-        f.tags.map(function (t) { return h("span", { class: "chip" }, t); })) : null);
+  function archivedList(data) {
+    var list = archived(data).reverse();   // newest archived first
+    if (!list.length) return null;
+    var details = h("details", { class: "fc-past fc-archived", open: state.archivedOpen },
+      h("summary", null, "Archived (" + list.length + ")"),
+      h("div", { class: "rows" }, list.map(function (f) {
+        return h("div", { class: "row" },
+          h("div", { class: "row-main" }, h("div", { class: "row-title" }, f.title)),
+          h("div", { class: "row-actions" },
+            h("button", { type: "button", class: "text-btn small", onclick: function () { bringBack(f); } }, "bring back"),
+            h("button", {
+              type: "button", class: "x-btn", title: "Delete for good", "aria-label": "Delete " + f.title + " for good",
+              onclick: function () {
+                ui.confirm("Delete this focus for good?", "\"" + f.title + "\" will be gone from your archived focuses. Saved reviews keep their own copy.", "Delete", function () {
+                  S.change(function (data) { data.focuses = data.focuses.filter(function (x) { return x.id !== f.id; }); });
+                });
+              }
+            }, "×")));
+      })));
+    details.addEventListener("toggle", function () { state.archivedOpen = details.open; });
+    return details;
   }
 
-  function deckCard(f, i, count) {
-    return h("article", { class: "card soft fc-deck" },
-      h("div", { class: "fc-card-head" }, h("h3", null, f.title), focusMenu(f, count, i)),
-      h("div", { class: "fc-tags" }, tags(f)),
-      f.cue ? h("p", { class: "fc-deck-cue" }, f.cue) : null,
-      h("div", { class: "fc-deck-actions" },
-        h("button", { type: "button", class: "btn small", onclick: function () { place(f, "active"); } }, "Make active")));
-  }
-
-  function activeSection(data) {
-    var list = withStatus(data, "active");
-    return ui.section("Active focuses", {
-      hint: "Up to 3. Their cues show on Today.",
-      right: h("button", { type: "button", class: "btn small", onclick: function () { addFocus("active"); } }, "Add a focus")
-    }, list.length
-      ? h("div", { class: "fc-active" }, list.map(function (f, i) { return activeCard(f, i, list.length); }))
-      : ui.empty("No active focuses. Add one, or start a review to choose them.",
-        h("button", { type: "button", class: "btn small", onclick: function () { addFocus("active"); } }, "Add a focus")));
-  }
-
-  function deckSection(data) {
-    var list = withStatus(data, "onDeck");
-    return ui.section("On deck", {
-      hint: "The next ones up, up to 3.",
-      right: h("button", { type: "button", class: "btn small ghost", onclick: function () { addFocus("onDeck"); } }, "Add")
-    }, list.length
-      ? h("div", { class: "fc-decklist" }, list.map(function (f, i) { return deckCard(f, i, list.length); }))
-      : h("p", { class: "muted small" }, "Nothing on deck. Add the next thing you'd like to work on."));
+  function focusSection(data) {
+    var list = P.focusList(data);
+    function addBtn() { return h("button", { type: "button", class: "btn small", onclick: addFocus }, "Add a focus"); }
+    return ui.section("Focuses", {
+      class: "fc-section",
+      hint: "Most important first; the top 3 are highlighted. Drag a card to reorder.",
+      right: list.length ? addBtn() : null
+    },
+      list.length
+        ? h("div", { class: "fc-list" }, list.map(function (f, i) { return focusCard(f, i, list.length); }))
+        : ui.empty("No focuses yet. Add one, or start a review to choose them.", addBtn()),
+      archivedList(data));
   }
 
   // ---------- strengths ----------
@@ -339,31 +329,7 @@ Pocket.screens.focus = (function () {
     return h("section", { class: "section" }, details);
   }
 
-  // ---------- past focuses and reviews ----------
-
-  function pastSection(data) {
-    var list = withStatus(data, "archived").sort(function (a, b) { return (b.archivedAt || "") < (a.archivedAt || "") ? -1 : 1; });
-    if (!list.length) return null;
-    return h("section", { class: "section" },
-      h("details", { class: "fc-past" },
-        h("summary", null, "Past focuses (" + list.length + ")"),
-        h("div", { class: "rows" }, list.map(function (f) {
-          return h("div", { class: "row" },
-            h("div", { class: "row-main" },
-              h("div", { class: "row-title" }, f.title),
-              h("div", { class: "row-sub" }, [f.trend ? "final trend: " + f.trend : null, f.archivedAt ? "archived " + D.short(f.archivedAt) : null].filter(Boolean).join(" · "))),
-            h("div", { class: "row-actions" },
-              h("button", { type: "button", class: "text-btn small", onclick: function () { place(f, "onDeck"); } }, "bring back to on deck"),
-              h("button", {
-                type: "button", class: "x-btn", title: "Delete for good", "aria-label": "Delete " + f.title + " for good",
-                onclick: function () {
-                  ui.confirm("Delete this focus for good?", "\"" + f.title + "\" will be gone from past focuses. Saved reviews keep their own copy.", "Delete", function () {
-                    S.change(function (data) { data.focuses = data.focuses.filter(function (x) { return x.id !== f.id; }); });
-                  });
-                }
-              }, "×")));
-        }))));
-  }
+  // ---------- reviews ----------
 
   function firstSentence(text) {
     var t = String(text || "").trim();
@@ -409,12 +375,11 @@ Pocket.screens.focus = (function () {
     root.appendChild(h("div", { class: "focus" },
       ui.screenHead("Focus", "What you're working on, and why."),
       dueNote(data),
-      activeSection(data),
-      h("div", { class: "fc-two" }, deckSection(data), strengthsSection(data)),
+      focusSection(data),
+      strengthsSection(data),
       bigPicture(data),
-      pastSection(data),
       reviewSection(data)));
   }
 
-  return { render: render, focusDialog: focusDialog, place: place, hashLink: hashLink, STATUS_NAME: STATUS_NAME };
+  return { render: render, focusDialog: focusDialog, card: card, sortable: sortable, moveKey: moveKey, hashLink: hashLink };
 })();

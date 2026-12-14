@@ -1,7 +1,9 @@
-// Tests for the Library's bookkeeping: choreo ordering, the training block's
-// dates, and "where is this used" lines. Sample data here is made up.
+// Tests for the Library's bookkeeping: choreo ordering, exercise tags, and
+// which routines use an exercise. Sample data here is made up.
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("fs");
+const path = require("path");
 const { load, starter, NEEDS_STARTER } = require("./load");
 const P = load(["js/dates.js", "js/seed.js", "js/store.js", "js/planner.js", "js/library.js"]);
 const L = P.screens.library;
@@ -47,45 +49,44 @@ test("move up and down stop at the ends", () => {
   assert.deepEqual(ids(d, "drilling"), ["b", "a", "c"]);
 });
 
-test("the training block knows its week and when it's done", () => {
-  const cb = { start: "2027-03-01", weeks: 6 };
-  assert.equal(L._blockInfo(cb, "2027-03-01").week, 1);
-  assert.equal(L._blockInfo(cb, "2027-03-08").week, 2);
-  assert.equal(L._blockInfo(cb, "2027-04-11").end, "2027-04-11");
-  assert.equal(L._blockInfo(cb, "2027-04-11").ended, false);
-  assert.equal(L._blockInfo(cb, "2027-04-12").ended, true);
-  assert.equal(L._blockInfo(cb, "2027-02-27").before, true);
-  assert.equal(L._nextName("Block 1"), "Block 2");
-  assert.equal(L._nextName("Spring block 9"), "Spring block 10");
-  assert.equal(L._nextName("Summer"), "Next block");
+test("exercise tags: the standard ones first, then any others in use, sorted", () => {
+  const data = { exercises: [{ id: "e1", tags: ["core", "zebra"] }, { id: "e2", tags: ["apple", "zebra"] }, { id: "e3" }] };
+  assert.deepEqual(L._allTags(data), ["strength", "plyo/power", "stamina", "core", "mobility", "warm-up", "apple", "zebra"]);
 });
 
-test("usage lines name the days and seasons, alternatives included", () => {
+test("an exercise knows which routines it's in", () => {
   const data = {
-    seasons: [
-      { name: "Term", week: { mon: [{ type: "x", routineId: "r1" }], tue: [], wed: [{ type: "y", alt: { type: "x", routineId: "r1" } }] } },
-      { name: "Away", week: { mon: [{ routineId: "r1" }], tue: [{ routineId: "r1" }], wed: [{ routineId: "r1" }], thu: [{ routineId: "r1" }], fri: [{ routineId: "r1" }], sat: [{ routineId: "r1" }], sun: [{ routineId: "r1" }] } },
-      { name: "Off", week: {} }
+    routines: [
+      { id: "r1", sections: [{ items: [{ exerciseId: "e1" }] }, { items: [{ exerciseId: "e2" }] }] },
+      { id: "r2", sections: [{ items: [{ exerciseId: "e2" }] }] },
+      { id: "r3" }
     ]
   };
-  assert.deepEqual(L._usage(data, (s) => s.routineId === "r1"), ["on Mon, Wed in Term", "every day in Away"]);
-  assert.deepEqual(L._usage(data, (s) => s.routineId === "nope"), []);
+  assert.deepEqual(L._routinesWith(data, "e1").map((r) => r.id), ["r1"]);
+  assert.deepEqual(L._routinesWith(data, "e2").map((r) => r.id), ["r1", "r2"]);
+  assert.deepEqual(L._routinesWith(data, "e9"), []);
 });
 
-test("every routine and curriculum in the starter content is found in a template", { skip: NEEDS_STARTER }, () => {
+test("the Library doesn't read data that version 2 removed", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "js", "library.js"), "utf8");
+  assert.doesNotMatch(src, /conditioningBlock|\.inbox\b|\.seasons\b|blockTypes|\.overrides\b/);
+  assert.doesNotMatch(src, /focuses/);   // focus tags are gone, so nothing here needs focuses
+});
+
+test("the starter content's exercises, tags and choreo lists line up", { skip: NEEDS_STARTER }, () => {
   const data = starter(P);
-  const inTemplates = new Set();
-  data.seasons.forEach((s) => Object.values(s.week || {}).forEach((slots) => slots.forEach((slot) => {
-    [slot, slot.alt].filter(Boolean).forEach((x) => { if (x.routineId) inTemplates.add(x.routineId); (x.curricula || []).forEach((c) => inTemplates.add(c)); });
-  })));
-  data.routines.forEach((r) => assert.equal(L._usage(data, (s) => s.routineId === r.id).length > 0, inTemplates.has(r.id), r.id));
-  data.curricula.forEach((c) => assert.equal(L._usage(data, (s) => (s.curricula || []).includes(c.id)).length > 0, inTemplates.has(c.id), c.id));
-  // Standard tags come first, then any others in use.
   const tags = L._allTags(data);
   assert.deepEqual(tags.slice(0, 6), ["strength", "plyo/power", "stamina", "core", "mobility", "warm-up"]);
   data.exercises.forEach((e) => (e.tags || []).forEach((t) => assert.ok(tags.includes(t))));
   data.exercises.forEach((e) => {
     const n = data.routines.filter((r) => r.sections.some((s) => s.items.some((it) => it.exerciseId === e.id))).length;
     assert.equal(L._routinesWith(data, e.id).length, n);
+  });
+  // Each list renumbers to 1..n without losing a choreo.
+  const before = data.choreos.length;
+  L._renumber(data);
+  assert.equal(data.choreos.length, before);
+  ["want", "drilling", "polished"].forEach((list) => {
+    assert.deepEqual(L._listOf(data, list).map((c) => c.order), L._listOf(data, list).map((c, i) => i + 1));
   });
 });

@@ -37,6 +37,7 @@ Pocket.app = (function () {
   }
 
   function render() {
+    if (Pocket.upgrade) Pocket.upgrade.maybeRun();   // once, after the update to version 2
     var r = route();
     shownDate = D.today();
     Object.keys(tabEls).forEach(function (id) {

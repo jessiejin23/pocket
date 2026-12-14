@@ -44,9 +44,10 @@ function starterContent() {
 }
 const NEEDS_STARTER = starterContent() ? false : "needs the starter content: run `node tools/lock.js unlock` or set POCKET_PASSWORD";
 
-// A fresh copy of the starter data, as if first opened on `today`.
+// A fresh copy of the starter data, as if first opened on `today` (upgraded
+// to the current schema, so older starter files work too).
 function starter(P, today) {
-  return JSON.parse(JSON.stringify(P.seed.build(starterContent(), today || "2027-01-11")));
+  return JSON.parse(JSON.stringify(P.store.fresh(starterContent(), today || "2027-01-11")));
 }
 
 module.exports = { load, starter, starterContent, fakeStorage, NEEDS_STARTER };

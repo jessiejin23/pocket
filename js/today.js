@@ -1,5 +1,5 @@
-/* Today: the home screen. Only today — the checklist, your focuses, and one
- * small line about the week. Everything else lives in the other tabs.
+/* Today: the home screen. Whatever you planned for today, your top 3 focus
+ * titles, and one line about the week. Nothing else.
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
 Pocket.screens = Pocket.screens || {};
@@ -7,22 +7,6 @@ Pocket.screens = Pocket.screens || {};
 Pocket.screens.today = (function () {
   var ui = Pocket.ui, h = ui.h;
   var P = Pocket.planner, S = Pocket.store, D = Pocket.dates;
-
-  function seasonLine(plan) {
-    var name = plan.season ? plan.season.name : "No season";
-    if (plan.override && plan.override.until) return name + " · until " + D.pretty(plan.override.until, { month: "short", day: "numeric" });
-    return name;
-  }
-
-  function energyToggle(date, energy) {
-    return h("div", { class: "energy", role: "group", "aria-label": "Energy today" },
-      ["low", "normal", "high"].map(function (e) {
-        return h("button", {
-          type: "button", class: e === energy ? "on" : "", "aria-pressed": e === energy ? "true" : "false",
-          onclick: function () { if (e !== energy) S.change(function (data) { P.setEnergy(data, date, e); }); }
-        }, e);
-      }));
-  }
 
   function backupBanner() {
     return h("div", { class: "banner" },
@@ -37,38 +21,33 @@ Pocket.screens.today = (function () {
       }, "Download backup"));
   }
 
-  function side(data, date) {
-    var focuses = P.activeFocuses(data);
+  // "3 of 5 sessions done this week", for the week of `date`.
+  function weekLine(data, date) {
     var wk = P.weekSummary(data, date);
-    var weekText = wk.planned
-      ? ["This week: ", h("b", null, wk.done + " of " + wk.planned), " training days done"]
-      : (wk.done ? ["This week: ", h("b", null, String(wk.done)), wk.done === 1 ? " training day done" : " training days done"] : ["No training planned this week."]);
+    if (!wk.planned) return "No sessions planned this week.";
+    return [h("b", null, wk.done + " of " + wk.planned), wk.planned === 1 ? " session done this week" : " sessions done this week"];
+  }
+
+  function side(data, date) {
+    var top = P.focusList(data).slice(0, 3);
     return h("aside", { class: "side" },
       h("h2", null, "My focuses"),
-      focuses.length
-        ? focuses.map(function (f) {
-          return h("a", { class: "focus-chip", href: "#focus" },
-            h("b", null, f.title), f.cue ? h("span", null, f.cue) : null);
-        })
-        : h("p", { class: "muted" }, "No active focuses yet. Pick some in the Focus tab."),
-      h("p", { class: "week-line" }, weekText));
+      top.length
+        ? top.map(function (f) { return h("a", { class: "focus-chip", href: "#focus" }, h("b", null, f.title)); })
+        : h("p", { class: "muted" }, "No focuses yet. Add some in the Focus tab."),
+      h("p", { class: "week-line" }, weekLine(data, date)));
   }
 
   function render(root) {
     var data = S.get();
     var date = D.today();
-    var plan = P.planDay(data, date);
     root.appendChild(h("div", { class: "today" },
-      h("header", { class: "today-head" },
-        h("div", null,
-          h("h1", { class: "date" }, D.pretty(date)),
-          h("p", { class: "season" }, seasonLine(plan))),
-        energyToggle(date, plan.energy)),
+      h("header", { class: "today-head" }, h("h1", { class: "date" }, D.pretty(date))),
       S.backupDue() ? backupBanner() : null,
       h("div", { class: "today-grid" },
-        Pocket.day.render(date, plan),
+        Pocket.day.render(date),
         side(data, date))));
   }
 
-  return { render: render, energyToggle: energyToggle };
+  return { render: render, weekLine: weekLine };
 })();

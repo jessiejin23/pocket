@@ -26,7 +26,8 @@ test("first run loads the starter content and saves it", { skip: NEEDS_STARTER }
   const data = open();
   assert.equal(S.isFirstRun(), true);
   assert.equal(data.schemaVersion, P.seed.SCHEMA_VERSION);
-  assert.equal(data.focuses.filter((f) => f.status === "active").length, 3);
+  assert.ok(P.planner.focusList(data).length >= 3);
+  assert.equal(data.upgradeCheck, undefined);
   assert.deepEqual(data.reviews, starterContent().reviews);
   assert.ok(st.getItem("pocket"));
 });
@@ -72,7 +73,7 @@ test("a backup round-trips exactly, and records when it was made", { skip: NEEDS
   freshStorage();
   open();
   S.change((d) => {
-    P.planner.setEnergy(d, "2027-01-11", "high");
+    P.planner.addSession(d, "2027-01-11", "rest");
     P.planner.setLog(d, "2027-01-11", "a-1", "32 kg");
   });
   const file = S.backupFile("2027-01-20");
@@ -99,7 +100,7 @@ test("restore replaces everything; a bad file changes nothing", { skip: NEEDS_ST
   S.load();
   assert.notEqual(S.get().settings.aboutMe, "After the backup");    // saved, not just in memory
   // A bare data file (no wrapper) and a byte-order mark are both fine.
-  assert.ok(S.parseBackup("﻿" + JSON.stringify(S.get())).data.seasons.length);
+  assert.ok(S.parseBackup("﻿" + JSON.stringify(S.get())).data.focuses.length);
 });
 
 test("reset goes back to the starter content", { skip: NEEDS_STARTER }, () => {
@@ -119,4 +120,93 @@ test("the backup reminder appears after 30 days", { skip: NEEDS_STARTER }, () =>
   S.change((d) => { d.settings.lastBackupAt = "2027-01-25"; });
   assert.equal(S.backupDue("2027-02-01"), false);
   assert.equal(S.backupDue("2027-02-25"), true);
+});
+
+// ---------- the update to version 2 ----------
+
+// A made-up version 1 save: seasons, energy, daily basics, the old focus format…
+function v1Data() {
+  return {
+    schemaVersion: 1,
+    meta: { createdAt: "2030-01-01" },
+    settings: { aboutMe: "Me", dailyBasics: { on: true, items: [{ id: "db1", name: "Stretch" }] }, freestyleTimerSec: 200,
+      reviewIntervalWeeks: 8, reviewPrompt: "My own prompt {activeFocuses}", fallbackSeasonId: "s1", lastBackupAt: null },
+    blockTypes: [
+      { id: "conditioning", name: "Conditioning", fill: "routine", low: { becomes: "mobility" } },
+      { id: "class", name: "Class", fill: "items", items: [{ id: "class-1", name: "Take class" }] },
+      { id: "mobility", name: "Mobility + stretch", fill: "items", items: [] },
+      { id: "mine", name: "Swim", fill: "items", items: [] }
+    ],
+    seasons: [
+      { id: "s1", name: "Usual", mode: "dated", ranges: [{ start: "2030-01-01", end: "" }],
+        week: { mon: [{ id: "s1-mon", type: "conditioning", routineId: "r2" }, { id: "s1-mon-2", type: "class" }], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] } }
+    ],
+    overrides: [],
+    routines: [{ id: "r1", name: "A", sections: [] }, { id: "r2", name: "B", sections: [] }],
+    conditioningBlock: { name: "Block 1", start: "2030-01-01", weeks: 6, routineIds: ["r1"] },
+    inbox: [{ id: "i1", title: "A reel" }],
+    focuses: [
+      { id: "f-deck", status: "onDeck", order: 1, title: "Deck one", why: "Seen often.", rootCause: "", cue: "c", drills: ["d"], tags: ["t"] },
+      { id: "f-old", status: "archived", order: 1, title: "Old one", why: "Done.", rootCause: "" },
+      { id: "f-a2", status: "active", order: 2, title: "Second", why: "Looks stiff.", rootCause: "Tight hips.", severity: "high", trend: "new" },
+      { id: "f-a1", status: "active", order: 1, title: "First", why: "", rootCause: "Weak core." }
+    ],
+    strengths: [{ id: "st1", title: "Memory", evidence: "" }],
+    reviews: [{ id: "rv1", date: "2030-01-05", summary: "S", parsed: { summary: "S", focuses: [{ title: "First", status: "active", why: "W", rootCause: "R", drills: ["x"] }] } }],
+    days: {
+      // Monday: a template day, low energy, ticks, a daily-basics tick and a one-off block.
+      "2030-01-07": { energy: "low", done: { "s1-mon-2|class-1": true, "basics|db1": true }, logs: { "x": "5 kg" },
+        added: [{ id: "b-extra", type: "mine" }], removed: { "s1-mon": true } },
+      // Tuesday: only an energy setting, nothing done — dropped.
+      "2030-01-08": { energy: "high" },
+      // A future day with a block moved there, and a template slot it shouldn't grow.
+      "2030-01-14": { done: {}, added: [{ id: "b-moved", type: "conditioning", routineId: "r1", movedFrom: "2030-01-07", movedKey: "s1-mon" }] }
+    }
+  };
+}
+
+test("version 1 data becomes version 2: planned sessions, two-field focuses, no seasons", () => {
+  const d = S._toV2(v1Data(), "2030-01-10");
+  ["blockTypes", "seasons", "overrides", "conditioningBlock", "inbox"].forEach((k) => assert.equal(d[k], undefined, k));
+  assert.equal(d.settings.dailyBasics, undefined);
+  assert.equal(d.settings.fallbackSeasonId, undefined);
+  assert.equal(d.settings.freestyleTimerSec, 200);
+  assert.equal(d.settings.reviewPrompt, "My own prompt {activeFocuses}");      // a changed prompt is kept
+
+  // Active first (in order), then on deck, then past ones; why + root cause merged.
+  assert.deepEqual(d.focuses.map((f) => f.title), ["First", "Second", "Deck one", "Old one"]);
+  assert.deepEqual(d.focuses.map((f) => f.archived), [false, false, false, true]);
+  assert.deepEqual(Object.keys(d.focuses[1]).sort(), ["archived", "id", "title", "why"]);
+  assert.equal(d.focuses[0].why, "Weak core.");
+  assert.equal(d.focuses[1].why, "Looks stiff.\nTight hips.");
+  assert.deepEqual(d.reviews[0].parsed.focuses, [{ priority: 1, title: "First", why: "W\nR" }]);
+
+  // Monday keeps what it showed (the skipped slot stays gone); the old custom type becomes Class.
+  assert.deepEqual(d.days["2030-01-07"].sessions.map((s) => s.type), ["class", "class"]);
+  assert.deepEqual(d.days["2030-01-07"].done, { "s1-mon-2|class-1": true });
+  assert.equal(d.days["2030-01-07"].energy, undefined);
+  assert.equal(d.days["2030-01-08"], undefined);
+  // The future day keeps only the block that was moved there.
+  assert.deepEqual(d.days["2030-01-14"].sessions, [{ id: "b-moved", type: "conditioning", routineId: "r1" }]);
+  assert.ok(P.planner.planDay(d, "2030-01-07").blocks[0].done);
+  // The old wording waits in upgradeCheck for upgrade.js.
+  assert.deepEqual(d.upgradeCheck.map((c) => c.kind + ":" + c.id), ["focus:f-a1", "focus:f-a2", "focus:f-deck", "focus:f-old", "strength:st1"]);
+});
+
+test("low energy that swapped a block for another is kept as the swapped block", () => {
+  const v = v1Data();
+  v.days["2030-01-07"].removed = {};
+  const d = S._toV2(v, "2030-01-10");
+  assert.deepEqual(d.days["2030-01-07"].sessions.map((s) => s.type), ["rest", "class", "class"]);
+});
+
+test("loading version 1 data from the browser upgrades and saves it", () => {
+  const st = freshStorage({ pocket: JSON.stringify(v1Data()) });
+  assert.equal(S.load(), true);
+  assert.equal(S.get().schemaVersion, 2);
+  assert.equal(JSON.parse(st.getItem("pocket")).schemaVersion, 2);
+  // An old backup file restores too.
+  const parsed = S.parseBackup(JSON.stringify({ app: "pocket", data: v1Data() }));
+  assert.equal(parsed.data.schemaVersion, 2);
+  assert.equal(parsed.summary.counts.focuses, 3);
 });
