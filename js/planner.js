@@ -30,7 +30,7 @@ Pocket.planner = (function () {
     { id: "foundations", name: "Foundations", fill: "curriculum", minutes: 20, count: 3 },
     { id: "choreo", name: "Choreo drill", fill: "choreo", minutes: 60 },
     { id: "freestyle", name: "Freestyle", fill: "freestyle", count: 1 },
-    { id: "class", name: "Class", fill: "items", minutes: 60, named: true, items: [{ id: "class-1", name: "Take class" }],
+    { id: "class", name: "Class", fill: "items", minutes: 90, named: true, items: [{ id: "class-1", name: "Take class" }],
       note: "Post your run + notes to Instagram.", addChoreoButton: true },
     { id: "rest", name: "Rest", fill: "items", session: false,
       items: [{ id: "rest-1", name: "Full-body stretch" }, { id: "rest-2", name: "Hips + hamstrings" }, { id: "rest-3", name: "Early night (8+ hrs)" }] }

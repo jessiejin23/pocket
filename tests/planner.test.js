@@ -183,25 +183,25 @@ test("Copy last week repeats the week before, on the same weekdays, from a given
   assert.equal(only(d, MON).detail, "Core");
 });
 
-test("a class can have a name and a length; it's an hour unless you say otherwise", () => {
+test("a class can have a name and a length; it's an hour and a half unless you say otherwise", () => {
   const d = sample();
   PL.addSession(d, MON, "class");
   assert.equal(only(d, MON).detail, "");
-  assert.equal(only(d, MON).minutes, 60);
-  const s = PL.addSession(d, day(1), "class", { title: "  Jazz funk  ", minutes: 90 });
+  assert.equal(only(d, MON).minutes, 90);
+  const s = PL.addSession(d, day(1), "class", { title: "  Jazz funk  ", minutes: 60 });
   assert.equal(s.title, "Jazz funk");
   let b = only(d, day(1));
   assert.equal(b.name, "Class");
   assert.equal(b.detail, "Jazz funk");
-  assert.equal(b.minutes, 90);
+  assert.equal(b.minutes, 60);
   PL.setSession(d, day(1), s.id, { title: "", minutes: 0 });      // no name, no set time
   b = only(d, day(1));
   assert.equal(b.detail, "");
   assert.equal(b.minutes, null);
   assert.equal("title" in s, false);
-  PL.setSession(d, day(1), s.id, { minutes: undefined });         // back to the usual hour
-  assert.equal(only(d, day(1)).minutes, 60);
-  assert.equal(PL.defaultMinutes(d, "class"), 60);
+  PL.setSession(d, day(1), s.id, { minutes: undefined });         // back to the usual 1.5 hours
+  assert.equal(only(d, day(1)).minutes, 90);
+  assert.equal(PL.defaultMinutes(d, "class"), 90);
 });
 
 test("any session can be set to a length; Conditioning follows its routine until you do", () => {

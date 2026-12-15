@@ -54,7 +54,8 @@ Pocket.day = (function () {
 
   // How long a session is: a choice of lengths, with its usual one (and
   // whatever it's set to now) always in the list.
-  var LENGTHS = [10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180];
+  var LENGTHS = [];
+  for (var m = 10; m <= 180; m += 10) LENGTHS.push(m);   // every 10 minutes, up to 3 hours
   function lengthSelect(current, usual) {
     var list = LENGTHS.slice();
     [current, usual].forEach(function (m) { if (m && list.indexOf(m) < 0) list.push(m); });
