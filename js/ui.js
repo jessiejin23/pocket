@@ -157,6 +157,14 @@ Pocket.ui = (function () {
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
+  // 45 → "45 min", 60 → "1 hr", 90 → "1 hr 30 min".
+  function duration(min) {
+    min = Math.round(min);
+    var hr = Math.floor(min / 60), m = min % 60;
+    if (!hr) return m + " min";
+    return hr + " hr" + (m ? " " + m + " min" : "");
+  }
+
   function mmss(sec) {
     sec = Math.max(0, Math.round(sec));
     return Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60);
@@ -318,7 +326,7 @@ Pocket.ui = (function () {
   return {
     h: h, link: link, safeUrl: safeUrl, checkbox: checkbox, menuButton: menuButton, closeMenu: closeMenu,
     dialog: dialog, closeDialog: closeDialog, confirm: confirm, field: field, select: select,
-    toast: toast, download: download, timer: timer, mmss: mmss, reducedMotion: reducedMotion,
+    toast: toast, download: download, timer: timer, mmss: mmss, duration: duration, reducedMotion: reducedMotion,
     screenHead: screenHead, subtabs: subtabs, section: section, empty: empty,
     move: move, toLines: toLines, fromLines: fromLines, input: input, orderButtons: orderButtons,
     copyText: copyText, pickFile: pickFile

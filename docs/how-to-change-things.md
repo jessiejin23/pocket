@@ -9,6 +9,11 @@ Settings → Backup → **Restore from a backup…** puts back an earlier versio
 - **Plan a session** → Week → **+ Add session** under the day, then pick
   Conditioning, Foundations, Choreo drill, Freestyle, Class or Rest. On Today,
   when nothing is planned, **Add a session** does the same for today.
+  Everything but Rest then asks **How long**, with the usual time already
+  picked, and a class asks for its **Class name** too.
+- **Change how long a session is, or a class's name** → the session's `⋯` →
+  **Change time…** (**Edit class…** for a class). Picking the usual time again
+  means Conditioning follows its routine's time.
 - **Do a session on another day** → open the day, then the session's `⋯` →
   **Move to another day…**.
 - **Drop a session** → its `⋯` → **Remove**.

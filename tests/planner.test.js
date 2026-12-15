@@ -183,6 +183,60 @@ test("Copy last week repeats the week before, on the same weekdays, from a given
   assert.equal(only(d, MON).detail, "Core");
 });
 
+test("a class can have a name and a length; it's an hour unless you say otherwise", () => {
+  const d = sample();
+  PL.addSession(d, MON, "class");
+  assert.equal(only(d, MON).detail, "");
+  assert.equal(only(d, MON).minutes, 60);
+  const s = PL.addSession(d, day(1), "class", { title: "  Jazz funk  ", minutes: 90 });
+  assert.equal(s.title, "Jazz funk");
+  let b = only(d, day(1));
+  assert.equal(b.name, "Class");
+  assert.equal(b.detail, "Jazz funk");
+  assert.equal(b.minutes, 90);
+  PL.setSession(d, day(1), s.id, { title: "", minutes: 0 });      // no name, no set time
+  b = only(d, day(1));
+  assert.equal(b.detail, "");
+  assert.equal(b.minutes, null);
+  assert.equal("title" in s, false);
+  PL.setSession(d, day(1), s.id, { minutes: undefined });         // back to the usual hour
+  assert.equal(only(d, day(1)).minutes, 60);
+  assert.equal(PL.defaultMinutes(d, "class"), 60);
+});
+
+test("any session can be set to a length; Conditioning follows its routine until you do", () => {
+  const d = sample();
+  const c = PL.addSession(d, MON, "conditioning");
+  assert.equal(PL.defaultMinutes(d, "conditioning", c.routineId), 40);
+  PL.setSession(d, MON, c.id, { routineId: "r2" });
+  assert.equal(only(d, MON).minutes, 20);                         // follows the routine
+  PL.setSession(d, MON, c.id, { minutes: "35" });
+  assert.equal(only(d, MON).minutes, 35);
+  PL.setSession(d, MON, c.id, { routineId: "r1" });
+  assert.equal(only(d, MON).minutes, 35);                         // yours stays
+  PL.addSession(d, day(1), "choreo", { minutes: 45 });
+  assert.equal(only(d, day(1)).minutes, 45);
+  PL.addSession(d, day(2), "freestyle", { minutes: 15 });
+  assert.equal(only(d, day(2)).minutes, 15);
+  assert.equal(PL.defaultMinutes(d, "freestyle"), null);
+  PL.addSession(d, day(3), "foundations", { minutes: 9999 });
+  assert.equal(only(d, day(3)).minutes, 600);                     // kept sensible
+  PL.addSession(d, day(4), "rest", { minutes: 30 });
+  assert.equal(only(d, day(4)).minutes, null);                    // Rest has no length
+  assert.equal(PL.defaultMinutes(d, "rest"), null);
+});
+
+test("a session's name and length go with it when moved or copied", () => {
+  const d = sample();
+  const s = PL.addSession(d, day(-7), "class", { title: "House", minutes: 75 });
+  PL.copyLastWeek(d, MON);
+  assert.equal(only(d, MON).detail, "House");
+  assert.equal(only(d, MON).minutes, 75);
+  PL.moveSession(d, day(-7), s.id, day(-6));
+  assert.equal(only(d, day(-6)).detail, "House");
+  assert.equal(only(d, day(-6)).minutes, 75);
+});
+
 test("the week line counts training sessions, not Rest", () => {
   const d = sample();
   PL.addSession(d, MON, "class");

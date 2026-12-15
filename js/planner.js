@@ -2,7 +2,10 @@
  * it. You plan by hand, in Week: there are no templates.
  *
  * data.days[date] holds the plan and what you did:
- *   sessions   [ { id, type, routineId?, curriculumId? } ]   in order; type is one of TYPES
+ *   sessions   [ { id, type, routineId?, curriculumId?, title?, minutes? } ]
+ *              in order; type is one of TYPES. title: a class's name.
+ *              minutes: how long you set it for (0 = no set time); left out,
+ *              the session's usual time applies (see defaultMinutes).
  *   done       { "sessionId|itemKey": true }    ticked items
  *   blockDone  { sessionId: true }              sessions marked done as a whole
  *   logs       { routineItemId: "32 kg" }      weight/reps notes
@@ -27,7 +30,7 @@ Pocket.planner = (function () {
     { id: "foundations", name: "Foundations", fill: "curriculum", minutes: 20, count: 3 },
     { id: "choreo", name: "Choreo drill", fill: "choreo", minutes: 60 },
     { id: "freestyle", name: "Freestyle", fill: "freestyle", count: 1 },
-    { id: "class", name: "Class", fill: "items", items: [{ id: "class-1", name: "Take class" }],
+    { id: "class", name: "Class", fill: "items", minutes: 60, named: true, items: [{ id: "class-1", name: "Take class" }],
       note: "Post your run + notes to Instagram.", addChoreoButton: true },
     { id: "rest", name: "Rest", fill: "items", session: false,
       items: [{ id: "rest-1", name: "Full-body stretch" }, { id: "rest-2", name: "Hips + hamstrings" }, { id: "rest-3", name: "Early night (8+ hrs)" }] }
@@ -38,6 +41,30 @@ Pocket.planner = (function () {
     return null;
   }
   function typeOf(id) { return find(TYPES, id); }
+
+  // A session's usual length when you haven't set one: its routine's for
+  // Conditioning, the type's own otherwise (null: no set time). Rest has none.
+  function defaultMinutes(data, type, routineId) {
+    var t = typeOf(type);
+    if (!t || t.session === false) return null;
+    if (t.fill === "routine") {
+      var r = find(data.routines, routineId) || (data.routines || [])[0];
+      return r && r.minutes != null ? r.minutes : null;
+    }
+    return t.minutes || null;
+  }
+
+  // Tidy what a person typed for a session: a short name, a whole number of minutes.
+  function cleanFields(fields) {
+    var out = {};
+    Object.keys(fields || {}).forEach(function (k) {
+      var v = fields[k];
+      if (k === "title") v = v == null ? "" : String(v).trim().slice(0, 80);
+      if (k === "minutes") v = (v === "" || v == null || isNaN(v)) ? undefined : Math.max(0, Math.min(600, Math.round(Number(v))));
+      out[k] = v;
+    });
+    return out;
+  }
 
   // ---------- history before a date ----------
 
@@ -221,9 +248,10 @@ Pocket.planner = (function () {
   // Build one session's block for a date.
   function makeBlock(data, date, session, h, day) {
     var t = typeOf(session.type) || typeOf("rest");
+    var set = session.minutes != null && t.session !== false;
     var block = {
       key: session.id, type: t.id, fill: t.fill, name: t.name,
-      detail: "", minutes: t.minutes || null, count: t.count || null, note: t.note || "",
+      detail: "", minutes: set ? (session.minutes || null) : (t.minutes || null), count: t.count || null, note: t.note || "",
       session: t.session !== false, items: [], empty: null
     };
     if (t.fill === "routine") fillRoutine(data, session, block, h);
@@ -231,6 +259,7 @@ Pocket.planner = (function () {
     else if (t.fill === "choreo") fillChoreo(data, session, block, day);
     else if (t.fill === "freestyle") fillFreestyle(data, date, session, block, day);
     else fillItems(t, block);
+    if (t.named && session.title) block.detail = session.title;
 
     // That day's removed items, ticks, and whether the session is finished.
     var removed = day.removed || {}, done = day.done || {};
@@ -288,10 +317,13 @@ Pocket.planner = (function () {
     return day.sessions;
   }
 
-  // Plan a session. fields: { routineId?, curriculumId? }. Conditioning starts on your first routine.
+  // Plan a session. fields: { routineId?, curriculumId?, title?, minutes? }.
+  // Conditioning starts on your first routine.
   function addSession(data, date, type, fields) {
     if (!typeOf(type)) return null;
-    var s = Object.assign({ id: Pocket.store.uid("s"), type: type }, fields || {});
+    var s = { id: Pocket.store.uid("s"), type: type };
+    var f = cleanFields(fields);
+    Object.keys(f).forEach(function (k) { if (f[k] !== undefined && f[k] !== "") s[k] = f[k]; });
     if (type === "conditioning" && !s.routineId && (data.routines || [])[0]) s.routineId = data.routines[0].id;
     sessionsOf(data, date).push(s);
     return s;
@@ -334,11 +366,16 @@ Pocket.planner = (function () {
     return copy;
   }
 
-  // Change a planned session's fields, e.g. { routineId }.
+  // Change a planned session's fields, e.g. { routineId } or { title, minutes }.
+  // An empty name or an undefined value takes the field off again.
   function setSession(data, date, key, fields) {
     var s = find((data.days[date] || {}).sessions, key);
-    if (s) Object.assign(s, fields);
+    if (!s) return;
+    var f = cleanFields(fields);
+    Object.keys(f).forEach(function (k) { if (f[k] === undefined || f[k] === "") delete s[k]; else s[k] = f[k]; });
   }
+
+  function sessionOf(data, date, key) { return find(((data.days || {})[date] || {}).sessions, key); }
 
   // Copy the sessions of the week before `weekDate`'s week into the same
   // weekdays of `weekDate`'s week, from `fromDate` on. Returns how many.
@@ -406,7 +443,7 @@ Pocket.planner = (function () {
   }
 
   return {
-    TYPES: TYPES, typeOf: typeOf,
+    TYPES: TYPES, typeOf: typeOf, defaultMinutes: defaultMinutes, sessionOf: sessionOf,
     history: history, planDay: planDay, weekSummary: weekSummary,
     focusList: focusList, drillingList: drillingList, choreoName: choreoName,
     addSession: addSession, removeSession: removeSession, moveSession: moveSession, setSession: setSession,

@@ -31,7 +31,8 @@ Pocket.screens.week = (function () {
     var today = D.today();
     var lines = plan.blocks.map(function (b) {
       return h("li", { class: "wk-block" + (b.done ? " done" : "") },
-        b.done ? h("span", { class: "wk-tick", "aria-hidden": "true" }, "✓ ") : null, b.name);
+        b.done ? h("span", { class: "wk-tick", "aria-hidden": "true" }, "✓ ") : null,
+        P.typeOf(b.type).named && b.detail ? b.name + ": " + b.detail : b.name);
     });
     if (!lines.length) lines.push(h("li", { class: "wk-block none" }, "Nothing planned"));
     var cls = "wk-day" + (date === selected ? " sel" : "") + (date === today ? " today" : "") + (date < today ? " past" : "");
