@@ -116,7 +116,7 @@ one is in progress), and `days`.
 
 **The plan is the sessions; the checklist is never stored.**
 `days[date].sessions` is what you planned (`{ id, type, routineId?,
-curriculumId?, title?, minutes? }`: `title` is a class's name, `minutes` the
+curriculumId?, title?, minutes? }`: `title` the name you gave it (any type but Rest), `minutes` the
 length you set, 0 for no set time; left out, `planner.defaultMinutes` applies), and
 `planner.planDay(data, date)` fills each session with items fresh every time:
 Conditioning from its routine, Foundations from a curriculum (rotating),

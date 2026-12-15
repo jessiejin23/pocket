@@ -34,7 +34,7 @@ Pocket.screens.week = (function () {
       return h("li", { class: "wk-block" + (b.done ? " done" : "") },
         h("span", { class: "wk-what" },
           b.done ? h("span", { class: "wk-tick", "aria-hidden": "true" }, "✓ ") : null,
-          P.typeOf(b.type).named && b.detail ? b.name + ": " + b.detail : b.name),
+          b.title ? b.name + ": " + b.title : b.name),
         b.minutes ? h("span", { class: "wk-time" }, ui.duration(b.minutes)) : null);
     });
     if (!lines.length) lines.push(h("li", { class: "wk-block none" }, "Nothing planned"));

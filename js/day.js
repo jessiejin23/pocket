@@ -65,11 +65,11 @@ Pocket.day = (function () {
     })), current ? String(current) : "none");
   }
 
-  // The form for a session's name (Class only) and length, when you add one or
+  // The form for a session's name and length, when you add one or
   // change it. Leaving the usual length stores nothing, so Conditioning keeps
   // following its routine's time. onSave(fields) gets { title?, minutes }.
   function sessionForm(title, t, now, usual, saveLabel, onSave) {
-    var name = t.named ? h("input", { type: "text", maxlength: "80", placeholder: "e.g. Jazz funk, Hip hop foundations" }) : null;
+    var name = t.named ? h("input", { type: "text", maxlength: "80", placeholder: ":D" }) : null;
     if (name) name.value = now.title || "";
     var current = now.minutes != null ? now.minutes : usual;
     var length = lengthSelect(current, usual);
@@ -81,7 +81,7 @@ Pocket.day = (function () {
       onSave(fields);
     }
     var box = ui.dialog(title, h("div", null,
-      name ? ui.field("Class name", name) : null,
+      name ? ui.field(t.id === "class" ? "Class name" : "Name", name) : null,
       ui.field("How long", length)
     ), [{ label: "Cancel" }, { label: saveLabel, primary: true, onclick: save }]);
     if (name) name.addEventListener("keydown", function (e) {
@@ -90,7 +90,7 @@ Pocket.day = (function () {
   }
 
   // "+ Add session": a small menu of the six session types. Rest goes straight
-  // in; the others ask how long (and a class its name) first.
+  // in; the others ask for a name and how long first.
   // onAdded: what to do afterwards (Week opens that day); otherwise just redraw.
   function addButton(date, text, onAdded) {
     function add(t, fields) {
@@ -111,12 +111,12 @@ Pocket.day = (function () {
     }), "Add a session " + forDay(date), { text: text || "+ Add session", className: "text-btn add-session" });
   }
 
-  // ⋯ → Change time… (Edit class… for a class).
+  // ⋯ → Edit class… (Edit conditioning…, and so on): its name and length.
   function editSession(date, b) {
     var t = P.typeOf(b.type), data = S.get(), s = P.sessionOf(data, date, b.key);
     if (!t || !s) return;
     var usual = P.defaultMinutes(data, t.id, s.routineId);
-    sessionForm(t.named ? "Edit class" : "Change time for " + t.name.toLowerCase(), t, s, usual, "Save", function (fields) {
+    sessionForm("Edit " + t.name.toLowerCase(), t, s, usual, "Save", function (fields) {
       S.change(function (d) { P.setSession(d, date, b.key, fields); });
     });
   }
@@ -315,7 +315,7 @@ Pocket.day = (function () {
     var menu = ui.menuButton([
       !b.done ? { label: "Mark done", onclick: function () { S.change(function (data) { P.setBlockDone(data, date, b, true); }); } } : null,
       b.markedDone ? { label: "Mark not done", onclick: function () { S.change(function (data) { P.setBlockDone(data, date, b, false); }); } } : null,
-      b.session ? { label: P.typeOf(b.type).named ? "Edit class…" : "Change time…", onclick: function () { editSession(date, b); } } : null,
+      b.session ? { label: "Edit " + b.name.toLowerCase() + "…", onclick: function () { editSession(date, b); } } : null,
       { label: "Move to another day…", onclick: function () { moveDialog(date, b); } },
       { label: "Remove", onclick: function () { removeSession(date, b); } }
     ], "Options for " + b.name);

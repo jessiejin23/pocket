@@ -3,7 +3,9 @@
  *
  * data.days[date] holds the plan and what you did:
  *   sessions   [ { id, type, routineId?, curriculumId?, title?, minutes? } ]
- *              in order; type is one of TYPES. title: a class's name.
+ *              in order; type is one of TYPES. title: the name you gave it
+ *              (any type but Rest), shown in place of the routine, style,
+ *              choreo or card name.
  *              minutes: how long you set it for (0 = no set time); left out,
  *              the session's usual time applies (see defaultMinutes).
  *   done       { "sessionId|itemKey": true }    ticked items
@@ -26,10 +28,10 @@ Pocket.planner = (function () {
 
   // The six session types. Built in: they aren't settings.
   var TYPES = [
-    { id: "conditioning", name: "Conditioning", fill: "routine" },
-    { id: "foundations", name: "Foundations", fill: "curriculum", minutes: 20, count: 3 },
-    { id: "choreo", name: "Choreo drill", fill: "choreo", minutes: 60 },
-    { id: "freestyle", name: "Freestyle", fill: "freestyle", count: 1 },
+    { id: "conditioning", name: "Conditioning", fill: "routine", named: true },
+    { id: "foundations", name: "Foundations", fill: "curriculum", minutes: 20, count: 3, named: true },
+    { id: "choreo", name: "Choreo drill", fill: "choreo", minutes: 60, named: true },
+    { id: "freestyle", name: "Freestyle", fill: "freestyle", count: 1, named: true },
     { id: "class", name: "Class", fill: "items", minutes: 90, named: true, items: [{ id: "class-1", name: "Take class" }],
       note: "Post your run + notes to Instagram.", addChoreoButton: true },
     { id: "rest", name: "Rest", fill: "items", session: false,
@@ -259,7 +261,8 @@ Pocket.planner = (function () {
     else if (t.fill === "choreo") fillChoreo(data, session, block, day);
     else if (t.fill === "freestyle") fillFreestyle(data, date, session, block, day);
     else fillItems(t, block);
-    if (t.named && session.title) block.detail = session.title;
+    block.title = t.named && session.title ? session.title : "";
+    if (block.title) block.detail = block.title;
 
     // That day's removed items, ticks, and whether the session is finished.
     var removed = day.removed || {}, done = day.done || {};
@@ -323,6 +326,7 @@ Pocket.planner = (function () {
     if (!typeOf(type)) return null;
     var s = { id: Pocket.store.uid("s"), type: type };
     var f = cleanFields(fields);
+    if (!typeOf(type).named) delete f.title;
     Object.keys(f).forEach(function (k) { if (f[k] !== undefined && f[k] !== "") s[k] = f[k]; });
     if (type === "conditioning" && !s.routineId && (data.routines || [])[0]) s.routineId = data.routines[0].id;
     sessionsOf(data, date).push(s);
@@ -372,6 +376,7 @@ Pocket.planner = (function () {
     var s = find((data.days[date] || {}).sessions, key);
     if (!s) return;
     var f = cleanFields(fields);
+    if (!(typeOf(s.type) || {}).named) delete f.title;
     Object.keys(f).forEach(function (k) { if (f[k] === undefined || f[k] === "") delete s[k]; else s[k] = f[k]; });
   }
 

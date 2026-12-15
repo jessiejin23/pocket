@@ -16,7 +16,7 @@ the files are unreadable without it. The password isn't written anywhere.
   (Conditioning, Foundations, Choreo drill, Freestyle, Class or Rest). Below,
   today is open: click a session to open it and tick things off with one
   click, or click another day to open that one. A session's `⋯` menu changes
-  its time, moves it to another day or removes it. Beside it: your top 3
+  its name and time, moves it to another day or removes it. Beside it: your top 3
   focuses. A small line under the days says how many sessions you've done
   this week, with **Copy last week** next to it.
 - **Focus**: your focuses in one list, most important first (drag to

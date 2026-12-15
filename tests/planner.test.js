@@ -226,6 +226,25 @@ test("any session can be set to a length; Conditioning follows its routine until
   assert.equal(PL.defaultMinutes(d, "rest"), null);
 });
 
+test("every session but Rest can have a name, shown in place of what fills it", () => {
+  const d = sample();
+  PL.addSession(d, MON, "conditioning", { title: "Leg day" });
+  PL.addSession(d, MON, "foundations", { title: "Grooves" });
+  PL.addSession(d, MON, "choreo", { title: "Friday piece" });
+  PL.addSession(d, MON, "freestyle", { title: "Warm-up jam" });
+  const r = PL.addSession(d, MON, "rest", { title: "Lazy day" });
+  const blocks = plan(d, MON).blocks;
+  assert.deepEqual(blocks.map((b) => b.detail), ["Leg day", "Grooves", "Friday piece", "Warm-up jam", ""]);
+  assert.deepEqual(blocks.map((b) => b.title), ["Leg day", "Grooves", "Friday piece", "Warm-up jam", ""]);
+  assert.equal("title" in r, false);                              // Rest takes no name
+  assert.deepEqual(blocks[0].items.map((i) => i.name), ["Warm-up", "Squat", "Plank"]);   // still filled as before
+  const c = d.days[MON].sessions[0];
+  PL.setSession(d, MON, c.id, { title: "" });
+  assert.equal(only(d, MON).detail, "Legs");                      // back to the routine's name
+  PL.setSession(d, MON, r.id, { title: "Still lazy" });
+  assert.equal("title" in r, false);
+});
+
 test("a session's name and length go with it when moved or copied", () => {
   const d = sample();
   const s = PL.addSession(d, day(-7), "class", { title: "House", minutes: 75 });
