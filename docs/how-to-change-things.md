@@ -91,6 +91,8 @@ Settings → Backup → **Restore from a backup…** puts back an earlier versio
   **Reset to the original template** puts the original back.
 - **Back up, restore, or move to a new laptop** → Settings → Backup (and see
   the README).
+- **Change when the backup pop-up appears** (now: more than 7 days since the
+  last backup) → ask Claude; it's the `7` in `backupDue` in `js/store.js`.
 - **Start over from the starter content** → Settings → Backup → **Reset to
   starter content…** (needs the password).
 

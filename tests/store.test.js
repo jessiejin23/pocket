@@ -111,15 +111,15 @@ test("reset goes back to the starter content", { skip: NEEDS_STARTER }, () => {
   assert.equal(S.get().choreos.length, 4);
 });
 
-test("the backup reminder appears after 30 days", { skip: NEEDS_STARTER }, () => {
+test("the backup reminder comes after more than a week", { skip: NEEDS_STARTER }, () => {
   freshStorage();
   open();
   S.change((d) => { d.meta.createdAt = "2027-01-01"; d.settings.lastBackupAt = null; });
-  assert.equal(S.backupDue("2027-01-31"), false);
-  assert.equal(S.backupDue("2027-02-01"), true);
+  assert.equal(S.backupDue("2027-01-08"), false);
+  assert.equal(S.backupDue("2027-01-09"), true);
   S.change((d) => { d.settings.lastBackupAt = "2027-01-25"; });
   assert.equal(S.backupDue("2027-02-01"), false);
-  assert.equal(S.backupDue("2027-02-25"), true);
+  assert.equal(S.backupDue("2027-02-02"), true);
 });
 
 // ---------- the update to version 2 ----------

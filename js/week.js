@@ -87,19 +87,6 @@ Pocket.screens.week = (function () {
     return [h("b", null, wk.done + " of " + wk.planned), " sessions done"];
   }
 
-  function backupBanner() {
-    return h("div", { class: "banner" },
-      h("span", null, "It's been a while since your last backup."),
-      h("button", {
-        type: "button", class: "btn small", onclick: function () {
-          var f = S.backupFile();
-          ui.download(f.filename, f.text);
-          ui.toast("Backup downloaded.");
-          Pocket.app.render();
-        }
-      }, "Download backup"));
-  }
-
   function myFocuses(data) {
     var top = P.focusList(data).slice(0, 3);
     return [
@@ -129,7 +116,6 @@ Pocket.screens.week = (function () {
 
     root.appendChild(h("div", { class: "week" },
       ui.screenHead("Week", (shown === thisWeek ? "This week" : (shown < thisWeek ? "An earlier week" : "A week ahead")) + ". Plan it here.", nav),
-      S.backupDue() ? backupBanner() : null,
       h("div", { class: "week-strip" }, days.map(function (d, i) { return dayCard(d, plans[i], selected); })),
       // A small line under the days: how the week's going, and the copy shortcut.
       h("p", { class: "wk-foot" }, weekLine(data, selected),

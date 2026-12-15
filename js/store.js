@@ -329,7 +329,7 @@ Pocket.store = (function () {
   function backupDue(today, days) {
     today = today || D.today();
     var last = (data.settings && data.settings.lastBackupAt) || (data.meta && data.meta.createdAt) || today;
-    return D.diffDays(last, today) > (days || 30);
+    return D.diffDays(last, today) > (days || 7);
   }
 
   // For tests: use a different data object without touching storage.

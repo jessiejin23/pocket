@@ -51,8 +51,9 @@ devices.
 
 - **Download a backup:** Settings → Backup → **Download backup**. It saves one
   file, like `pocket-backup-2027-01-31.json`. Keep it somewhere safe (iCloud
-  Drive, Google Drive, email it to yourself). Pocket shows a gentle reminder on
-  Week if it's been more than 30 days.
+  Drive, Google Drive, email it to yourself). If it's been more than a week,
+  Pocket pops up a reminder when you open it (at most once a day; **Not now**
+  waits until tomorrow).
 - **Restore a backup:** Settings → Backup → **Restore from a backup…**, pick the
   file, check what it contains, then confirm. This replaces everything in
   Pocket with what's in the file.
