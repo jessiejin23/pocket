@@ -1,6 +1,7 @@
-/* Week: where you plan. The seven days side by side, each with its sessions
- * and "+ Add session"; one day opened below with the same powers as Today
- * (tick, move, remove). "Copy last week" repeats the week before.
+/* Week: the home screen, and where you plan. The seven days side by side,
+ * each with its sessions and "+ Add session"; below, the day you opened
+ * (today, unless you pick another) to tick, move and remove sessions, and
+ * beside it the week's progress, "Copy last week" and your top 3 focuses.
  * Address: #week (this week, today open) or #week/YYYY-MM-DD (that day open).
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
@@ -31,8 +32,10 @@ Pocket.screens.week = (function () {
     var today = D.today();
     var lines = plan.blocks.map(function (b) {
       return h("li", { class: "wk-block" + (b.done ? " done" : "") },
-        b.done ? h("span", { class: "wk-tick", "aria-hidden": "true" }, "✓ ") : null,
-        P.typeOf(b.type).named && b.detail ? b.name + ": " + b.detail : b.name);
+        h("span", { class: "wk-what" },
+          b.done ? h("span", { class: "wk-tick", "aria-hidden": "true" }, "✓ ") : null,
+          P.typeOf(b.type).named && b.detail ? b.name + ": " + b.detail : b.name),
+        b.minutes ? h("span", { class: "wk-time" }, ui.duration(b.minutes)) : null);
     });
     if (!lines.length) lines.push(h("li", { class: "wk-block none" }, "Nothing planned"));
     var cls = "wk-day" + (date === selected ? " sel" : "") + (date === today ? " today" : "") + (date < today ? " past" : "");
@@ -75,10 +78,36 @@ Pocket.screens.week = (function () {
   function weekLine(data, date) {
     var wk = P.weekSummary(data, date);
     var thisWeek = D.weekStart(D.today()), shown = D.weekStart(date);
-    if (shown === thisWeek) return Pocket.screens.today.weekLine(data, date);
+    if (shown === thisWeek) {
+      if (!wk.planned) return "No sessions planned this week.";
+      return [h("b", null, wk.done + " of " + wk.planned), wk.planned === 1 ? " session done this week" : " sessions done this week"];
+    }
     if (!wk.planned) return "No sessions planned.";
     if (shown > thisWeek) return [h("b", null, String(wk.planned)), wk.planned === 1 ? " session planned" : " sessions planned"];
     return [h("b", null, wk.done + " of " + wk.planned), " sessions done"];
+  }
+
+  function backupBanner() {
+    return h("div", { class: "banner" },
+      h("span", null, "It's been a while since your last backup."),
+      h("button", {
+        type: "button", class: "btn small", onclick: function () {
+          var f = S.backupFile();
+          ui.download(f.filename, f.text);
+          ui.toast("Backup downloaded.");
+          Pocket.app.render();
+        }
+      }, "Download backup"));
+  }
+
+  function myFocuses(data) {
+    var top = P.focusList(data).slice(0, 3);
+    return [
+      h("h2", { class: "side-gap" }, "My focuses"),
+      top.length
+        ? top.map(function (f) { return h("a", { class: "focus-chip", href: "#focus" }, h("b", null, f.title)); })
+        : h("p", { class: "muted" }, "No focuses yet. Add some in the Focus tab.")
+    ];
   }
 
   // ---------- the screen ----------
@@ -100,15 +129,17 @@ Pocket.screens.week = (function () {
 
     root.appendChild(h("div", { class: "week" },
       ui.screenHead("Week", (shown === thisWeek ? "This week" : (shown < thisWeek ? "An earlier week" : "A week ahead")) + ". Plan it here.", nav),
+      S.backupDue() ? backupBanner() : null,
       h("div", { class: "week-strip" }, days.map(function (d, i) { return dayCard(d, plans[i], selected); })),
-      h("div", { class: "today-grid" },
+      h("div", { class: "week-grid" },
         h("div", { class: "wk-panel" },
           h("header", { class: "wk-panel-head" }, h("h2", null, D.pretty(selected) + (selected === today ? ", today" : ""))),
           Pocket.day.render(selected, selPlan, { add: true })),
         h("aside", { class: "side" },
           h("h2", null, shown === thisWeek ? "This week" : "That week"),
           h("p", { class: "week-line wk-line" }, weekLine(data, selected)),
-          shown >= thisWeek ? h("button", { type: "button", class: "btn small", onclick: function () { copyLastWeek(selected); } }, "Copy last week") : null))));
+          shown >= thisWeek ? h("button", { type: "button", class: "btn small", onclick: function () { copyLastWeek(selected); } }, "Copy last week") : null,
+          myFocuses(data)))));
   }
 
   return { render: render };

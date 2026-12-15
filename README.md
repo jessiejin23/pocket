@@ -11,14 +11,13 @@ the files are unreadable without it. The password isn't written anywhere.
 
 ## What's where
 
-- **Today**: whatever you planned for today. Click a session to open it and
-  tick things off with one click. Beside it: your top 3 focuses and how many
-  sessions you've done this week. If nothing is planned, add a session right
-  there.
-- **Week**: where you plan. Each day has **+ Add session** (Conditioning,
-  Foundations, Choreo drill, Freestyle, Class or Rest). Click a day to open it
-  below; a session's `⋯` menu moves it to another day or removes it.
-  **Copy last week** repeats the week before.
+- **Week**: the home page, and where you plan. The seven days across the top,
+  each with its sessions and how long they are, and **+ Add session**
+  (Conditioning, Foundations, Choreo drill, Freestyle, Class or Rest). Below,
+  today is open: click a session to open it and tick things off with one
+  click, or click another day to open that one. A session's `⋯` menu changes
+  its time, moves it to another day or removes it. Beside it: how many
+  sessions you've done this week, **Copy last week**, and your top 3 focuses.
 - **Focus**: your focuses in one list, most important first (drag to
   reorder; the top 3 are highlighted), your strengths, the Big Picture goal
   chart, and the review (every 2–3 months; see below).
@@ -52,7 +51,7 @@ devices.
 - **Download a backup:** Settings → Backup → **Download backup**. It saves one
   file, like `pocket-backup-2027-01-31.json`. Keep it somewhere safe (iCloud
   Drive, Google Drive, email it to yourself). Pocket shows a gentle reminder on
-  Today if it's been more than 30 days.
+  Week if it's been more than 30 days.
 - **Restore a backup:** Settings → Backup → **Restore from a backup…**, pick the
   file, check what it contains, then confirm. This replaces everything in
   Pocket with what's in the file.

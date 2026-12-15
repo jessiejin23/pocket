@@ -533,7 +533,7 @@ Pocket.screens.library = (function () {
 
   function foundationsTab(root, data) {
     root.appendChild(h("div", { class: "toolbar lib-bar" },
-      h("p", { class: "muted small" }, "Click a status to move it along: not started → learning → solid. Solid items stop coming up on Today."),
+      h("p", { class: "muted small" }, "Click a status to move it along: not started → learning → solid. Solid items stop coming up in your sessions."),
       btn("New curriculum", function () { curriculumDialog(null); })));
     if (!data.curricula.length) {
       root.appendChild(ui.empty("No curricula yet. Make one for a style you want to build foundations in.",
@@ -615,7 +615,7 @@ Pocket.screens.library = (function () {
       ? h("div", { class: "cards lib-fs" }, live.map(freestyleCard))
       : ui.empty("No freestyle cards in the deck. Add one and it'll come up on freestyle days.", btn("New card", add)));
     if (state.showArchived && archived.length) {
-      root.appendChild(ui.section("Archived", { hint: "These never come up on Today.", class: "lib-archived" },
+      root.appendChild(ui.section("Archived", { hint: "These never come up in your sessions.", class: "lib-archived" },
         h("div", { class: "cards lib-fs" }, archived.map(freestyleCard))));
     }
   }

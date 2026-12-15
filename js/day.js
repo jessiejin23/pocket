@@ -1,6 +1,6 @@
 /* One day's checklist: the sessions planned for it, each opening into its
- * items, with the controls for that day (tick, move, remove). Today uses it,
- * and the Week screen uses it for the day you open.
+ * items, with the controls for that day (tick, move, remove). The Week
+ * screen uses it for the day you open.
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
 
@@ -18,7 +18,7 @@ Pocket.day = (function () {
   }
 
   function dayName(date) { return D.WEEKDAY_NAMES[D.weekday(date)]; }
-  // "for today" on Today; "for Tuesday" when the Week screen opens another day.
+  // "for today", or "for Tuesday" when Week has another day open.
   function forDay(date) { return date === D.today() ? "for today" : "for " + dayName(date); }
 
   // ---------- actions ----------

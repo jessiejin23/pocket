@@ -36,9 +36,11 @@ sample data, and skip when the starter isn't available.
 
 ## Product principles (protect these)
 
-- **The home screen shows only today**: the sessions planned for today, the
-  top 3 focus titles, one line ("X of Y sessions done this week"). Nothing
-  else. Today should fit one laptop screen (1280×720) on a typical day.
+- **Week is the home screen** (there is no separate Today): the seven days
+  across the top, about a third of the screen tall, each listing its
+  sessions and their times; below, the open day (today unless another is
+  picked) beside one line ("X of Y sessions done this week"), Copy last week
+  and the top 3 focus titles. Nothing else. Old `#today` links open Week.
 - **Planning is by hand, in Week**: "+ Add session" on each day, move or
   remove a session, and one shortcut, "Copy last week".
 - **Reduce choices, not add them.** If a change makes Pocket feel like more
@@ -85,8 +87,8 @@ sample data, and skip when the starter isn't available.
 | `js/review-logic.js` | Pure logic for the review: the prompt, the training-volume summary, parsing the AI's reply, applying decisions |
 | `js/ui.js` | DOM helpers: `h()`, checkbox, menu, dialog, timer, screen layout (`screenHead`, `subtabs`, `section`, `empty`), editor helpers |
 | `js/mascot.js` | The mascot's four moods as inline SVG |
-| `js/day.js` | One day's checklist UI, used by Today and Week |
-| `js/today.js`, `js/week.js` | The Today and Week screens |
+| `js/day.js` | One day's checklist UI, used by Week |
+| `js/week.js` | The Week screen, the home page |
 | `js/focus.js`, `js/review.js` | The Focus screen; the four-step review flow (`#focus/review`) |
 | `js/library.js` | Library: conditioning, foundations, freestyle, choreos (`#library/<part>`) |
 | `js/settings.js` | Settings: the review (About me, reminder, prompt) and backup/restore/reset |

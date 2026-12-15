@@ -144,13 +144,12 @@ textarea { width: 100%; resize: vertical; line-height: 1.45; }
 .dialog.wide { width: min(720px, 100%); }
 .menu button.danger { color: var(--ink); font-weight: 600; }
 
-/* ---------- today ---------- */
+/* ---------- the week page's lower half: the open day, and the side column ---------- */
 
-.today-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
-.date { font-size: 27px; line-height: 1.15; }
-.today-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 34px; align-items: start; }
+.week-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 34px; align-items: start; }
 
 .side h2 { font-size: 15px; font-weight: 650; margin: 4px 0 10px; }
+.side h2.side-gap { margin-top: 26px; }
 .focus-chip {
   display: block; text-decoration: none; margin-bottom: 8px;
   border: var(--line); border-radius: var(--r-block);
@@ -167,9 +166,10 @@ textarea { width: 100%; resize: vertical; line-height: 1.45; }
 .wk-nav { display: flex; align-items: center; gap: 8px; }
 .wk-nav .btn.small { min-width: 32px; }
 .wk-range { font-weight: 600; min-width: 9.5em; text-align: center; font-variant-numeric: tabular-nums; }
-.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-bottom: 22px; }
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-bottom: 26px; }
+/* About a third of the screen tall, like a calendar. */
 .wk-day {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 130px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: clamp(220px, 33vh, 360px);
   padding: 8px 10px 8px; font-size: 13px;
   border: var(--hairline); border-radius: var(--r-block); background: var(--paper);
 }
@@ -180,7 +180,6 @@ textarea { width: 100%; resize: vertical; line-height: 1.45; }
   border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: inherit; color: inherit;
 }
 .wk-day .add-session { font-size: 12.5px; }
-.wk-block.none { color: var(--pencil); }
 .wk-top { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 20px; }
 .wk-name { font-weight: 650; font-size: 14px; }
 .wk-date { color: var(--pencil); }
@@ -188,9 +187,12 @@ textarea { width: 100%; resize: vertical; line-height: 1.45; }
 .wk-day.today .wk-date { color: var(--ink); }
 .wk-mark { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--pencil); flex: none; }
 .wk-mark.done { width: 18px; height: 18px; border: var(--line); background: var(--highlighter); display: grid; place-items: center; font-size: 11px; font-weight: 700; line-height: 1; }
-.wk-blocks { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.wk-block { line-height: 1.3; }
+.wk-blocks { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; width: 100%; }
+.wk-block { line-height: 1.3; padding: 5px 7px 6px; border: var(--hairline); border-radius: 8px; background: var(--paper); }
 .wk-block.done { color: var(--pencil); }
+.wk-block.none { padding: 0; border: 0; background: none; color: var(--pencil); }
+.wk-what { display: block; }
+.wk-time { display: block; font-size: 12px; color: var(--pencil); margin-top: 1px; }
 .wk-tick { color: var(--ink); font-weight: 700; }
 .wk-panel-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .wk-panel-head h2 { font-size: 20px; }
@@ -427,16 +429,16 @@ a.ext { font-size: 12.5px; color: var(--pencil); }
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; justify-content: space-around; gap: 0;
     background: var(--paper); border-top: var(--line); padding: 10px 6px calc(10px + env(safe-area-inset-bottom));
   }
-  .today-head { flex-direction: column; align-items: flex-start; }
   .screen-head h1 { font-size: 24px; }
   .week-strip { grid-template-columns: 1fr; gap: 6px; }
   .wk-day { flex-direction: row; align-items: baseline; min-height: 0; gap: 4px 10px; padding: 8px 12px; }
   .wk-pick { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
   .wk-top { width: auto; min-width: 4.6em; gap: 8px; }
-  .wk-blocks { flex-direction: row; flex-wrap: wrap; gap: 2px 10px; margin: 0; }
+  .wk-blocks { flex-direction: row; flex-wrap: wrap; gap: 4px 6px; margin: 0; width: auto; }
+  .wk-block { display: flex; align-items: baseline; gap: 6px; padding: 2px 7px 3px; }
+  .wk-time { margin: 0; }
   .wk-panel-head { flex-direction: column; align-items: flex-start; }
-  .today-grid { grid-template-columns: 1fr; gap: 18px; }
-  .date { font-size: 24px; }
+  .week-grid { grid-template-columns: 1fr; gap: 18px; }
   .item { flex-wrap: wrap; }
   .item-actions { order: 2; }
   .item-right { order: 3; width: 100%; padding-left: 30px; }

@@ -1,5 +1,6 @@
 /* The app shell: the top bar with the five tabs, and switching between them
- * by the address (#today, #week, #focus, #library, #settings). Loaded last.
+ * by the address (#week, #focus, #library, #settings; old #today links open
+ * Week). Loaded last.
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
 Pocket.screens = Pocket.screens || {};
@@ -8,7 +9,6 @@ Pocket.app = (function () {
   var ui = Pocket.ui, h = ui.h, S = Pocket.store, D = Pocket.dates;
 
   var TABS = [
-    { id: "today", label: "Today" },
     { id: "week", label: "Week" },
     { id: "focus", label: "Focus" },
     { id: "library", label: "Library" },
@@ -20,7 +20,7 @@ Pocket.app = (function () {
   function route() {
     var hash = (location.hash || "").replace(/^#\/?/, "");
     var parts = hash.split("/");
-    var tab = TABS.some(function (t) { return t.id === parts[0]; }) ? parts[0] : "today";
+    var tab = TABS.some(function (t) { return t.id === parts[0]; }) ? parts[0] : "week";
     return { tab: tab, arg: parts.slice(1).join("/") };
   }
 
@@ -31,7 +31,7 @@ Pocket.app = (function () {
     main = h("main", { id: "main" });
     document.body.appendChild(h("div", { class: "app" },
       h("header", { class: "bar" },
-        h("a", { class: "brand", href: "#today", "aria-label": "Pocket, today" }, Pocket.mascot.el("groove"), h("span", null, "Pocket")),
+        h("a", { class: "brand", href: "#week", "aria-label": "Pocket, this week" }, Pocket.mascot.el("groove"), h("span", null, "Pocket")),
         nav),
       main));
   }

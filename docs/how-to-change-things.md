@@ -7,8 +7,8 @@ Settings → Backup → **Restore from a backup…** puts back an earlier versio
 ## Planning (Week)
 
 - **Plan a session** → Week → **+ Add session** under the day, then pick
-  Conditioning, Foundations, Choreo drill, Freestyle, Class or Rest. On Today,
-  when nothing is planned, **Add a session** does the same for today.
+  Conditioning, Foundations, Choreo drill, Freestyle, Class or Rest. When the
+  open day has nothing planned, **Add a session** there does the same.
   Everything but Rest then asks **How long**, with the usual time already
   picked, and a class asks for its **Class name** too.
 - **Change how long a session is, or a class's name** → the session's `⋯` →
@@ -65,7 +65,7 @@ Settings → Backup → **Restore from a backup…** puts back an earlier versio
 - **Add a focus** → Focus → **Add a focus**. It goes to the bottom of the
   list; drag it up to where it belongs.
 - **Change the order** → drag a card, or use its ↑ and ↓ buttons. The top 3
-  are the ones highlighted, and the ones Today shows.
+  are the ones highlighted, and the ones Week shows.
 - **Change a focus's title or why** → the card's `⋯` → **Edit**. The why is up
   to 4 lines: what the problem is, what it looks like, and what's causing it.
 - **Retire a focus** → `⋯` → **Archive**. It goes under **Archived** below the
