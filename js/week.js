@@ -103,7 +103,7 @@ Pocket.screens.week = (function () {
   function myFocuses(data) {
     var top = P.focusList(data).slice(0, 3);
     return [
-      h("h2", { class: "side-gap" }, "My focuses"),
+      h("h2", { class: "side-head" }, "My focuses"),
       top.length
         ? top.map(function (f) { return h("a", { class: "focus-chip", href: "#focus" }, h("b", null, f.title)); })
         : h("p", { class: "muted" }, "No focuses yet. Add some in the Focus tab.")
@@ -131,15 +131,15 @@ Pocket.screens.week = (function () {
       ui.screenHead("Week", (shown === thisWeek ? "This week" : (shown < thisWeek ? "An earlier week" : "A week ahead")) + ". Plan it here.", nav),
       S.backupDue() ? backupBanner() : null,
       h("div", { class: "week-strip" }, days.map(function (d, i) { return dayCard(d, plans[i], selected); })),
+      // A small line under the days: how the week's going, and the copy shortcut.
+      h("p", { class: "wk-foot" }, weekLine(data, selected),
+        shown >= thisWeek ? [h("span", { class: "wk-dot", "aria-hidden": "true" }, " · "),
+          h("button", { type: "button", class: "text-btn", onclick: function () { copyLastWeek(selected); } }, "Copy last week")] : null),
       h("div", { class: "week-grid" },
         h("div", { class: "wk-panel" },
           h("header", { class: "wk-panel-head" }, h("h2", null, D.pretty(selected) + (selected === today ? ", today" : ""))),
           Pocket.day.render(selected, selPlan, { add: true })),
-        h("aside", { class: "side" },
-          h("h2", null, shown === thisWeek ? "This week" : "That week"),
-          h("p", { class: "week-line wk-line" }, weekLine(data, selected)),
-          shown >= thisWeek ? h("button", { type: "button", class: "btn small", onclick: function () { copyLastWeek(selected); } }, "Copy last week") : null,
-          myFocuses(data)))));
+        h("aside", { class: "side" }, myFocuses(data)))));
   }
 
   return { render: render };

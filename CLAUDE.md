@@ -37,10 +37,12 @@ sample data, and skip when the starter isn't available.
 ## Product principles (protect these)
 
 - **Week is the home screen** (there is no separate Today): the seven days
-  across the top, about a third of the screen tall, each listing its
-  sessions and their times; below, the open day (today unless another is
-  picked) beside one line ("X of Y sessions done this week"), Copy last week
-  and the top 3 focus titles. Nothing else. Old `#today` links open Week.
+  across the top, about a quarter of the screen tall, each listing its
+  sessions and their times; under them one small line ("X of Y sessions done
+  this week · Copy last week"); then, with room to breathe, the open day
+  (today unless another is picked) beside the top 3 focus titles, their
+  headings level. Nothing else. Old `#today` links open Week. The owner finds
+  a crowded Week overwhelming: keep it calm.
 - **Planning is by hand, in Week**: "+ Add session" on each day, move or
   remove a session, and one shortcut, "Copy last week".
 - **Reduce choices, not add them.** If a change makes Pocket feel like more
