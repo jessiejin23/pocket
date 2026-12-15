@@ -1,20 +1,16 @@
 #!/usr/bin/env node
-/* Stamps every local file index.html loads with ?v=<date and time>, so that
- * after an update browsers fetch the new files instead of mixing them with
- * old copies they kept (GitHub Pages lets them keep files for 10 minutes).
- * Run it before committing any change to js/, style.css or icon.svg:
+/* Writes js/version.js with a new version (the date and time). index.html
+ * asks for that file fresh on every load and fetches every other file under
+ * its version, so after an update a plain reload gets the new files, even
+ * though GitHub Pages lets browsers keep files (index.html too) for 10
+ * minutes. Run it before committing any change to js/ or style.css:
  *   node tools/stamp.js
  */
 var fs = require("fs");
 var path = require("path");
 
-var file = path.join(__dirname, "..", "index.html");
 var stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 12); // YYYYMMDDHHMM, UTC
-var html = fs.readFileSync(file, "utf8");
-var count = 0;
-var out = html.replace(/(src|href)="((?:js\/[\w.-]+\.js)|style\.css|icon\.svg)(?:\?v=\w+)?"/g, function (m, attr, name) {
-  count++;
-  return attr + '="' + name + "?v=" + stamp + '"';
-});
-fs.writeFileSync(file, out);
-console.log("Stamped " + count + " files in index.html with ?v=" + stamp);
+fs.writeFileSync(path.join(__dirname, "..", "js", "version.js"),
+  "// Written by tools/stamp.js. index.html loads every file as ?v=<this>.\n" +
+  'var POCKET_VERSION = "' + stamp + '";\n');
+console.log("js/version.js: " + stamp);

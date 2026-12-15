@@ -7,8 +7,15 @@
   <meta name="description" content="Dance training, one day at a time.">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="icon.svg?v=202612151632" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=202612151632">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <!-- Browsers may keep this page for 10 minutes, so it asks for js/version.js
+       fresh every time and loads everything else under that version: after an
+       update, a plain reload gets the new files. tools/stamp.js writes it. -->
+  <script>document.write('<script src="js/version.js?t=' + Date.now() + '"><\/script>');</script>
+  <script>
+    var POCKET_V = window.POCKET_VERSION || String(Date.now());
+    document.write('<link rel="stylesheet" href="style.css?v=' + POCKET_V + '">');
+  </script>
 </head>
 <body>
   <noscript>Pocket needs JavaScript turned on.</noscript>
@@ -20,25 +27,16 @@
     <p class="boot-error" id="boot-error" hidden></p>
   </div>
 
-  <!-- Plain scripts, loaded in order. No build step: what's here is what runs. -->
-  <script src="js/boot.js?v=202612151632"></script>
-  <script src="js/dates.js?v=202612151632"></script>
-  <script src="js/seed.js?v=202612151632"></script>
-  <script src="js/lock.js?v=202612151632"></script>
-  <script src="js/starter.locked.js?v=202612151632"></script>
-  <script src="js/store.js?v=202612151632"></script>
-  <script src="js/upgrade.locked.js?v=202612151632"></script>
-  <script src="js/upgrade.js?v=202612151632"></script>
-  <script src="js/planner.js?v=202612151632"></script>
-  <script src="js/ui.js?v=202612151632"></script>
-  <script src="js/mascot.js?v=202612151632"></script>
-  <script src="js/day.js?v=202612151632"></script>
-  <script src="js/week.js?v=202612151632"></script>
-  <script src="js/library.js?v=202612151632"></script>
-  <script src="js/review-logic.js?v=202612151632"></script>
-  <script src="js/focus.js?v=202612151632"></script>
-  <script src="js/review.js?v=202612151632"></script>
-  <script src="js/settings.js?v=202612151632"></script>
-  <script src="js/app.js?v=202612151632"></script>
+  <!-- Plain scripts, loaded in this order. No build step: what's here is what runs. -->
+  <script>
+    [
+      "boot", "dates", "seed", "lock", "starter.locked",
+      "store", "upgrade.locked", "upgrade", "planner", "ui",
+      "mascot", "day", "week", "library", "review-logic",
+      "focus", "review", "settings", "app"
+    ].forEach(function (name) {
+      document.write('<script src="js/' + name + '.js?v=' + POCKET_V + '"><\/script>');
+    });
+  </script>
 </body>
 </html>

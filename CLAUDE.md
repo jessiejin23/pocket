@@ -69,9 +69,11 @@ sample data, and skip when the starter isn't available.
   introduce npm, bundlers, React, TypeScript or a PWA: the owner asked for "a
   website link, not an app".
 - Hosting: GitHub Pages from `main` / root. `.nojekyll` stops Jekyll.
-  Browsers may keep the site's files for 10 minutes, so every file
-  `index.html` loads carries a `?v=` stamp: run `node tools/stamp.js`
-  before committing any change to `js/`, `style.css` or `icon.svg`.
+  Browsers may keep the site's files (index.html too) for 10 minutes, so
+  `index.html` fetches `js/version.js` fresh on every load and loads the
+  rest as `?v=<that version>`: run `node tools/stamp.js` (it rewrites
+  `js/version.js`) before committing any change to `js/` or `style.css`.
+  Add a new script to the list in `index.html`.
 - Fonts are self-hosted in `fonts/` (Figtree, OFL). `index.html` asks search
   engines not to index the site.
 
@@ -82,7 +84,7 @@ sample data, and skip when the starter isn't available.
 | `js/seed.js` | `SCHEMA_VERSION`, the data shape (documented in its header), `build(content)` for a first run |
 | `js/lock.js`, `js/starter.locked.js` | The password lock, and the starter content locked with it |
 | `tools/lock.js` | Lock / unlock the starter content and the brief in Node |
-| `tools/stamp.js` | Stamps the files `index.html` loads, so browsers fetch new versions |
+| `tools/stamp.js` | Writes `js/version.js`, so a reload fetches the new files after an update |
 | `js/store.js` | **The only code that touches storage** (`localStorage`, key `pocket`): load, save, migrations, backup/restore |
 | `js/upgrade.js`, `js/upgrade.locked.js` | One-time, after the update to version 2: swaps untouched version 1 starter wording for the new wording (locked with the old text) |
 | `js/planner.js` | Pure logic: the six session types, any day's checklist from its planned sessions, the functions that plan and change a day |
