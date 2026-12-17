@@ -18,8 +18,40 @@ Pocket.store = (function () {
     // Version 2 ("simplify"): no seasons, energy, block type settings, daily
     // basics, conditioning block or inbox; days hold the sessions you planned;
     // a focus is just a title and a why, in one ranked list.
-    1: function (d) { return toV2(d, D.today()); }
+    1: function (d) { return toV2(d, D.today()); },
+    // Version 3 ("perspective"): time is logged in data.timeLog, sessions are
+    // done only when marked done, and data.perspective holds the baselines.
+    2: function (d) { return toV3(d); }
   };
+
+  // ---------- version 2 → 3 ----------
+
+  // Hours before Pocket, as of the version 3 starter.
+  var V3_BASELINES = { dance: 480, team: 930 };
+
+  function toV3(d) {
+    var P = Pocket.planner;
+    d.timeLog = d.timeLog || [];
+    // A session used to count as done when all its items were ticked, too.
+    // Now only the checkbox says so: tick it for those, and log the time of
+    // every session that was done.
+    if (P) {
+      Object.keys(d.days || {}).sort().forEach(function (date) {
+        P.planDay(d, date).blocks.forEach(function (b) {
+          if (!b.markedDone && !(b.total > 0 && b.doneCount === b.total)) return;
+          var day = d.days[date];
+          (day.blockDone || (day.blockDone = {}))[b.key] = true;
+          P.syncLog(d, date, b.key);
+        });
+      });
+    }
+    // The Remember card and the breakdown are personal, so they come from the
+    // locked starter: app.js asks for the password once to add them.
+    if (!d.perspective) {
+      d.perspective = { danceBaseline: V3_BASELINES.dance, teamBaseline: V3_BASELINES.team, remember: "", breakdown: "", textPending: true };
+    }
+    return d;
+  }
 
   // ---------- version 1 → 2 ----------
 
@@ -308,7 +340,8 @@ Pocket.store = (function () {
         freestyleCards: (d.freestyle || []).length,
         choreos: (d.choreos || []).length,
         focuses: (d.focuses || []).filter(function (f) { return !f.archived; }).length,
-        reviews: (d.reviews || []).length
+        reviews: (d.reviews || []).length,
+        timeEntries: (d.timeLog || []).length
       }
     };
   }
@@ -338,7 +371,7 @@ Pocket.store = (function () {
   return {
     KEY: KEY, MIGRATIONS: MIGRATIONS,
     load: load, begin: begin, save: save, get: get, change: change, quiet: quiet, subscribe: subscribe, notify: notify,
-    persist: persist, migrate: migrate, fresh: fresh, uid: uid, clone: clone, _toV2: toV2,
+    persist: persist, migrate: migrate, fresh: fresh, uid: uid, clone: clone, _toV2: toV2, _toV3: toV3,
     backupFile: backupFile, parseBackup: parseBackup, summarize: summarize,
     restore: restore, reset: reset, backupDue: backupDue,
     problem: function () { return problem; },

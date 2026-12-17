@@ -188,7 +188,6 @@ test("version 1 data becomes version 2: planned sessions, two-field focuses, no 
   assert.equal(d.days["2030-01-08"], undefined);
   // The future day keeps only the block that was moved there.
   assert.deepEqual(d.days["2030-01-14"].sessions, [{ id: "b-moved", type: "conditioning", routineId: "r1" }]);
-  assert.ok(P.planner.planDay(d, "2030-01-07").blocks[0].done);
   // The old wording waits in upgradeCheck for upgrade.js.
   assert.deepEqual(d.upgradeCheck.map((c) => c.kind + ":" + c.id), ["focus:f-a1", "focus:f-a2", "focus:f-deck", "focus:f-old", "strength:st1"]);
 });
@@ -203,10 +202,40 @@ test("low energy that swapped a block for another is kept as the swapped block",
 test("loading version 1 data from the browser upgrades and saves it", () => {
   const st = freshStorage({ pocket: JSON.stringify(v1Data()) });
   assert.equal(S.load(), true);
-  assert.equal(S.get().schemaVersion, 2);
-  assert.equal(JSON.parse(st.getItem("pocket")).schemaVersion, 2);
+  assert.equal(S.get().schemaVersion, P.seed.SCHEMA_VERSION);
+  assert.equal(JSON.parse(st.getItem("pocket")).schemaVersion, P.seed.SCHEMA_VERSION);
   // An old backup file restores too.
   const parsed = S.parseBackup(JSON.stringify({ app: "pocket", data: v1Data() }));
-  assert.equal(parsed.data.schemaVersion, 2);
+  assert.equal(parsed.data.schemaVersion, P.seed.SCHEMA_VERSION);
+
   assert.equal(parsed.summary.counts.focuses, 3);
+});
+
+test("version 2 data becomes version 3: done sessions stay done and their time is logged", () => {
+  const d = S._toV3(S._toV2(v1Data(), "2030-01-10"));
+  const day = P.planner.planDay(d, "2030-01-07");
+  // The class whose one item was ticked counted as done; now its checkbox is ticked.
+  assert.deepEqual(day.blocks.map((b) => b.done), [true, false]);
+  assert.deepEqual(d.days["2030-01-07"].blockDone, { "s1-mon-2": true });
+  assert.deepEqual(d.timeLog.map((e) => [e.date, e.bucket, e.minutes, e.sessionId]), [["2030-01-07", "dance", 90, "s1-mon-2"]]);
+  // Baselines are set; the personal text waits for the password (app.js).
+  assert.equal(d.perspective.remember, "");
+  assert.equal(d.perspective.textPending, true);
+  assert.ok(d.perspective.danceBaseline > 0 && d.perspective.teamBaseline > 0);
+  // Already version 3 data keeps its own.
+  const again = S._toV3({ days: {}, timeLog: [{ id: "t1", date: "2030-01-01", bucket: "team", minutes: 60 }], perspective: { danceBaseline: 7, teamBaseline: 8, remember: "Mine" } });
+  assert.equal(again.perspective.remember, "Mine");
+  assert.equal(again.timeLog.length, 1);
+});
+
+test("a backup keeps the time log and the baselines", () => {
+  const d = S._toV3(S._toV2(v1Data(), "2030-01-10"));
+  d.schemaVersion = P.seed.SCHEMA_VERSION;
+  P.hours.addEntry(d, { date: "2030-01-09", bucket: "team", minutes: 120 });
+  P.hours.setBaselines(d, { dance: 12, team: 34 });
+  S._setData(d);
+  const back = S.parseBackup(S.backupFile("2030-01-10").text);
+  assert.deepEqual(back.data.timeLog, d.timeLog);
+  assert.deepEqual(back.data.perspective, d.perspective);
+  assert.equal(back.summary.counts.timeEntries, 2);
 });

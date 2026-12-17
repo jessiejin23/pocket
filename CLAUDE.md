@@ -27,7 +27,9 @@ owner for it.
 
 A new browser shows the password screen (`gate()` in `js/app.js`), unlocks the
 starter, and `store.begin()` saves it; after that the browser opens straight
-in. Changing the password only affects browsers that haven't opened Pocket yet
+in. Data from before version 3 gets the same screen once more ("Pocket has a
+new tab", with "Not now"), to add the Remember card and the breakdown from the
+starter (`perspective.textPending`, `hours.addStarterText`). Changing the password only affects browsers that haven't opened Pocket yet
 (unlock with the old one, lock with the new one).
 
 Tests never spell out personal content: they read expectations from the
@@ -45,6 +47,16 @@ sample data, and skip when the starter isn't available.
   a crowded Week overwhelming: keep it calm.
 - **Planning is by hand, in Week**: "+ Add session" on each day, move or
   remove a session, and one shortcut, "Copy last week".
+- **A session is done when its header checkbox says so** (`blockDone`), and
+  only then. Ticking its last item ticks that checkbox too; unticking an item
+  later doesn't undo it. Done is what logs its time.
+- **Perspective** (the last tab) shows, top to bottom and nothing else: dance
+  hours as the big number ("classes + practice"), this month and everything
+  logged in Pocket, one quiet team · conditioning line, "+ Log time" (with
+  its recent entries, collapsed), the Remember card, and "How I got these
+  numbers" (collapsed, with "Edit baselines"). Three buckets that never mix:
+  dance (class, choreo, foundations, freestyle), team (logged by hand only;
+  there's no Team session type), conditioning.
 - **Reduce choices, not add them.** If a change makes Pocket feel like more
   information, don't make it. When in doubt, remove.
 - **No guilt mechanics**: no streaks, badges or XP. Unfinished items never roll
@@ -87,7 +99,8 @@ sample data, and skip when the starter isn't available.
 | `tools/stamp.js` | Writes `js/version.js`, so a reload fetches the new files after an update |
 | `js/store.js` | **The only code that touches storage** (`localStorage`, key `pocket`): load, save, migrations, backup/restore |
 | `js/upgrade.js`, `js/upgrade.locked.js` | One-time, after the update to version 2: swaps untouched version 1 starter wording for the new wording (locked with the old text) |
-| `js/planner.js` | Pure logic: the six session types, any day's checklist from its planned sessions, the functions that plan and change a day |
+| `js/planner.js` | Pure logic: the six session types (usual minutes, bucket), any day's checklist from its planned sessions, the functions that plan and change a day; `syncLog` keeps a done session's time entry in step |
+| `js/hours.js` | Pure logic for hours: the three buckets, the Perspective numbers, time logged by hand, baselines, the Remember card |
 | `js/review-logic.js` | Pure logic for the review: the prompt, the training-volume summary, parsing the AI's reply, applying decisions |
 | `js/ui.js` | DOM helpers: `h()`, checkbox, menu, dialog, timer, screen layout (`screenHead`, `subtabs`, `section`, `empty`), editor helpers |
 | `js/mascot.js` | The mascot's four moods as inline SVG |
@@ -96,6 +109,7 @@ sample data, and skip when the starter isn't available.
 | `js/focus.js`, `js/review.js` | The Focus screen; the four-step review flow (`#focus/review`) |
 | `js/library.js` | Library: conditioning, foundations, freestyle, choreos (`#library/<part>`) |
 | `js/settings.js` | Settings: the review (About me, reminder, prompt) and backup/restore/reset |
+| `js/perspective.js` | The Perspective screen (`#perspective`) |
 | `js/app.js` | The shell, tabs and hash routing (`#tab/arg`); the password screen |
 | `style.css` | All styling; design tokens in `:root`; one section per screen |
 | `tests/` | `node --test` from the repo root (no installs). Tests that need the starter skip unless `private/starter.json` exists or `POCKET_PASSWORD` is set |
@@ -114,12 +128,21 @@ One object, saved under one key. Its shape is documented in the header of
 `exercises`, `routines` (sections → items), `curricula`, `freestyle`,
 `choreos`, `focuses` (`{ id, title, why, archived }`; the list's order is the
 priority order), `strengths`, `bigPicture`, `reviews` (and `reviewDraft` while
-one is in progress), and `days`.
+one is in progress), `days`, `timeLog` and `perspective`.
+
+**Time** lives in `timeLog`: `{ id, date, bucket, minutes, sessionId? }`.
+Entries with a `sessionId` belong to a session marked done, and
+`planner.syncLog` adds, updates or removes them whenever that session changes
+(done, undone, removed, moved, new length): never edit them by hand. Entries
+without one were logged by hand. `perspective` holds `danceBaseline`,
+`teamBaseline` (hours before Pocket), `remember` and `breakdown` (text, line
+breaks kept). The numbers are worked out by `hours.totals()`, never stored.
 
 **The plan is the sessions; the checklist is never stored.**
 `days[date].sessions` is what you planned (`{ id, type, routineId?,
 curriculumId?, title?, minutes? }`: `title` the name you gave it (any type but Rest), `minutes` the
-length you set, 0 for no set time; left out, `planner.defaultMinutes` applies), and
+length you set; left out, `planner.defaultMinutes` applies: class 90, choreo
+60, foundations 20, freestyle 15, conditioning its routine's or 45, Rest none), and
 `planner.planDay(data, date)` fills each session with items fresh every time:
 Conditioning from its routine, Foundations from a curriculum (rotating),
 Choreo drill from the top of Drilling, Freestyle with a random card, Class and
@@ -133,7 +156,7 @@ editing, and make new ones with `store.uid()`.
 
 ## Migrations
 
-`data.schemaVersion` must equal `Pocket.seed.SCHEMA_VERSION` (now 2). To
+`data.schemaVersion` must equal `Pocket.seed.SCHEMA_VERSION` (now 3). To
 change the data's shape:
 
 1. Bump `SCHEMA_VERSION` in `js/seed.js`, and update the starter content to
@@ -147,7 +170,9 @@ Old saved data and old backup files are upgraded on load and on restore.
 Adding an optional field that code treats as missing-by-default needs no
 migration. Version 1 → 2 (`toV2` in `store.js`) leaves the old starter
 wording in `data.upgradeCheck` for `js/upgrade.js`, which swaps it for the new
-wording once and removes it.
+wording once and removes it. Version 2 → 3 (`toV3`) ticks the checkbox of
+every session that counted as done (all items ticked used to be enough), logs
+their time, and adds `perspective` with the baselines and `textPending`.
 
 ## Session types
 

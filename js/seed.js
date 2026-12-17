@@ -23,14 +23,18 @@
  *   bigPicture      { center, themes: [8 × { title, cells: [8 strings] }] }  (grid order)
  *   reviews         [{ id, date, summary, notes, extra, prompt, response, parsed, accepted, messages }]
  *   reviewDraft     the review in progress, if any (see review.js)
- *   days            { "YYYY-MM-DD": { sessions: [{ id, type, routineId? }], …ticks } }
+ *   days            { "YYYY-MM-DD": { sessions: [{ id, type, routineId?, title?, minutes? }], …ticks } }
  *                   what you planned for the day and what you did; see the top of planner.js.
  *                   The six session types are built in (planner.js), not data.
+ *   timeLog         [{ id, date, bucket: dance|team|conditioning, minutes, sessionId? }]
+ *                   time logged: by sessions marked done (with sessionId) or by hand; see hours.js
+ *   perspective     { danceBaseline, teamBaseline, remember, breakdown }  hours before
+ *                   Pocket, the Remember card, and how the baselines were worked out
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
 
 Pocket.seed = (function () {
-  var SCHEMA_VERSION = 2;
+  var SCHEMA_VERSION = 3;
 
   // content: the unlocked starter content. Returns a fresh copy, ready to use.
   function build(content, today) {

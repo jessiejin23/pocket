@@ -123,16 +123,47 @@ test("Freestyle draws a card for the day (the same card all day) and draws again
   assert.notEqual(only(d, MON).items[0].key, first);
 });
 
-test("ticking every item finishes a session; marking it done works too", () => {
+test("a session is done when its checkbox is ticked; ticking its last item ticks it too", () => {
   const d = sample();
   PL.addSession(d, MON, "rest");
-  const b = only(d, MON);
+  let b = only(d, MON);
   assert.equal(b.total, 3);
-  b.items.forEach((it) => PL.toggleItem(d, MON, b, it.key));
+  b.items.slice(0, 2).forEach((it) => PL.toggleItem(d, MON, only(d, MON), it.key));
+  assert.equal(only(d, MON).done, false);                         // two of three ticked: not done
+  PL.toggleItem(d, MON, only(d, MON), b.items[2].key);
   assert.equal(only(d, MON).done, true);
+  PL.toggleItem(d, MON, only(d, MON), b.items[0].key);            // unticking an item later leaves it done
+  assert.equal(only(d, MON).done, true);
+  PL.setBlockDone(d, MON, only(d, MON), false);                   // the checkbox is what decides
+  assert.equal(only(d, MON).done, false);
   PL.addSession(d, day(1), "class");
   PL.setBlockDone(d, day(1), only(d, day(1)), true);
   assert.equal(only(d, day(1)).done, true);
+});
+
+test("marking a session done logs its minutes to its bucket; unmarking takes them off", () => {
+  const d = sample();
+  const cls = PL.addSession(d, MON, "class");
+  const con = PL.addSession(d, MON, "conditioning");              // follows its routine: 40 minutes
+  const fs = PL.addSession(d, MON, "freestyle");
+  PL.addSession(d, MON, "rest");
+  const blocks = () => PL.planDay(d, MON).blocks;
+  blocks().forEach((b) => PL.setBlockDone(d, MON, b, true));
+  const log = () => d.timeLog.map((e) => [e.date, e.bucket, e.minutes, e.sessionId]);
+  assert.deepEqual(log(), [[MON, "dance", 90, cls.id], [MON, "conditioning", 40, con.id], [MON, "dance", 15, fs.id]]);  // Rest: nothing
+  PL.setBlockDone(d, MON, blocks()[0], false);
+  assert.deepEqual(log().map((e) => e[3]), [con.id, fs.id]);
+  PL.setBlockDone(d, MON, blocks()[0], true);
+  PL.setBlockDone(d, MON, blocks()[0], true);                     // twice is still one entry
+  assert.equal(d.timeLog.filter((e) => e.sessionId === cls.id).length, 1);
+  PL.setSession(d, MON, cls.id, { minutes: 60 });                 // a new length follows into the log
+  assert.equal(d.timeLog.filter((e) => e.sessionId === cls.id)[0].minutes, 60);
+  PL.setSession(d, MON, fs.id, { minutes: 0 });                   // no minutes, nothing logged
+  assert.equal(d.timeLog.some((e) => e.sessionId === fs.id), false);
+  PL.removeSession(d, MON, con.id);                               // removing it takes its time too
+  assert.equal(d.timeLog.some((e) => e.sessionId === con.id), false);
+  PL.moveSession(d, MON, cls.id, day(1));                         // moved: it arrives not done
+  assert.deepEqual(d.timeLog, []);
 });
 
 test("removing an item hides it for that day only, and it can come back", () => {
@@ -216,9 +247,11 @@ test("any session can be set to a length; Conditioning follows its routine until
   assert.equal(only(d, MON).minutes, 35);                         // yours stays
   PL.addSession(d, day(1), "choreo", { minutes: 45 });
   assert.equal(only(d, day(1)).minutes, 45);
-  PL.addSession(d, day(2), "freestyle", { minutes: 15 });
-  assert.equal(only(d, day(2)).minutes, 15);
-  assert.equal(PL.defaultMinutes(d, "freestyle"), null);
+  PL.addSession(d, day(2), "freestyle", { minutes: 25 });
+  assert.equal(only(d, day(2)).minutes, 25);
+  assert.equal(PL.defaultMinutes(d, "freestyle"), 15);
+  d.routines[0].minutes = null;                                   // a routine that doesn't say: 45 minutes
+  assert.equal(PL.defaultMinutes(d, "conditioning", "r1"), 45);
   PL.addSession(d, day(3), "foundations", { minutes: 9999 });
   assert.equal(only(d, day(3)).minutes, 600);                     // kept sensible
   PL.addSession(d, day(4), "rest", { minutes: 30 });

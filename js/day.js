@@ -1,6 +1,9 @@
 /* One day's checklist: the sessions planned for it, each opening into its
  * items, with the controls for that day (tick, move, remove). The Week
  * screen uses it for the day you open.
+ *
+ * Each session's header has a checkbox (done or not: the one place that says
+ * so, and what logs its time) and a small minutes field you can type into.
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
 
@@ -58,11 +61,11 @@ Pocket.day = (function () {
   for (var m = 10; m <= 180; m += 10) LENGTHS.push(m);   // every 10 minutes, up to 3 hours
   function lengthSelect(current, usual) {
     var list = LENGTHS.slice();
-    [current, usual].forEach(function (m) { if (m && list.indexOf(m) < 0) list.push(m); });
+    [current, usual].forEach(function (m) { if (m != null && list.indexOf(m) < 0) list.push(m); });
     list.sort(function (a, b) { return a - b; });
-    return ui.select([{ value: "none", label: "No set time" }].concat(list.map(function (m) {
+    return ui.select(list.map(function (m) {
       return { value: String(m), label: ui.duration(m) + (m === usual ? " (usual)" : "") };
-    })), current ? String(current) : "none");
+    }), String(current));
   }
 
   // The form for a session's name and length, when you add one or
@@ -74,9 +77,7 @@ Pocket.day = (function () {
     var current = now.minutes != null ? now.minutes : usual;
     var length = lengthSelect(current, usual);
     function save() {
-      var v = length.value, fields = {};
-      if (v === "none") fields.minutes = usual ? 0 : undefined;
-      else fields.minutes = Number(v) === usual ? undefined : Number(v);
+      var fields = { minutes: Number(length.value) === usual ? undefined : Number(length.value) };
       if (name) fields.title = name.value;
       onSave(fields);
     }
@@ -126,9 +127,46 @@ Pocket.day = (function () {
       S.change(function (data) { P.removeSession(data, date, b.key); });
       ui.toast(b.name + " removed.");
     }
-    if (b.doneCount || b.markedDone) ui.confirm("Remove " + b.name + "?", "What you ticked in it goes too.", "Remove", go);
+    if (b.markedDone) ui.confirm("Remove " + b.name + "?", "It's marked done: its logged time goes too, and what you ticked in it.", "Remove", go);
+    else if (b.doneCount) ui.confirm("Remove " + b.name + "?", "What you ticked in it goes too.", "Remove", go);
     else go();
   }
+
+  // The checkbox on a session's header: done, or not. Done logs its time
+  // (planner.js); the open session folds up and the next unfinished one opens.
+  function markDone(date, plan, b) {
+    var value = !b.done, wasOpen = openKey(date, plan) === b.key;
+    state.pop = "session|" + b.key;
+    state.cheerCheck = { date: date, key: b.key, wasDone: b.done };
+    S.quiet(function (data) { P.setBlockDone(data, date, b, value); });
+    if (value && wasOpen) {
+      var next = P.planDay(S.get(), date).blocks.filter(function (x) { return !x.done; })[0];
+      state.open[date] = next ? next.key : "";
+    }
+    S.notify();
+  }
+
+  // The small minutes field on a session's header. Typing its usual length
+  // (or clearing it) goes back to following the usual length.
+  function minutesField(date, b) {
+    var inp = h("input", {
+      type: "number", class: "min-input", min: "0", max: "600", step: "10", inputmode: "numeric",
+      "aria-label": "Minutes for " + label(b), title: "How long, in minutes. Logged to your hours when you mark it done."
+    });
+    inp.value = String(b.minutes || 0);
+    var last = inp.value;
+    inp.addEventListener("change", function () {
+      var v = inp.value.trim();
+      if (v === last) return;
+      var n = v === "" ? b.usual : Math.max(0, Math.min(600, Math.round(Number(v))));
+      if (n == null || isNaN(n)) { inp.value = last; return; }
+      S.change(function (data) { P.setSession(data, date, b.key, { minutes: n === b.usual ? undefined : n }); });
+    });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
+    return h("label", { class: "block-min" }, inp, h("span", null, "min"));
+  }
+
+  function label(b) { return b.title ? b.name + ": " + b.title : b.name; }
 
   function addChoreoDialog(date) {
     var monthYear = D.parse(date).toLocaleDateString(undefined, { month: "short", year: "numeric" });
@@ -301,27 +339,27 @@ Pocket.day = (function () {
     var cheer = state.cheerCheck && state.cheerCheck.date === date && state.cheerCheck.key === b.key && !state.cheerCheck.wasDone && b.done;
     if (cheer) state.cheered = true;
 
+    var check = ui.checkbox(b.done, label(b) + " done", function () { markDone(date, plan, b); }, { pop: state.pop === "session|" + b.key });
+    check.title = b.done ? "Done. Untick if it isn't" : "Mark done";
+
     var head = h("button", {
       type: "button", class: "block-head", "aria-expanded": isOpen ? "true" : "false",
       onclick: function () { state.open[date] = isOpen ? "" : b.key; Pocket.app.render(); }
     },
       h("span", { class: "block-name" }, b.name),
       b.detail ? h("span", { class: "block-detail" }, b.detail) : null,
-      b.minutes ? h("span", { class: "block-min" }, ui.duration(b.minutes)) : null,
       h("span", { class: "block-count" }, b.done ? "done" : (b.total ? b.doneCount + " of " + b.total : "")),
       cheer ? Pocket.mascot.el("cheer", "cheer") : null
     );
 
     var menu = ui.menuButton([
-      !b.done ? { label: "Mark done", onclick: function () { S.change(function (data) { P.setBlockDone(data, date, b, true); }); } } : null,
-      b.markedDone ? { label: "Mark not done", onclick: function () { S.change(function (data) { P.setBlockDone(data, date, b, false); }); } } : null,
       b.session ? { label: "Edit " + b.name.toLowerCase() + "…", onclick: function () { editSession(date, b); } } : null,
       { label: "Move to another day…", onclick: function () { moveDialog(date, b); } },
       { label: "Remove", onclick: function () { removeSession(date, b); } }
     ], "Options for " + b.name);
 
     return h("section", { class: "block" + (b.done ? " done" : "") + (isOpen ? " open" : "") },
-      h("div", { class: "block-top" }, head, menu),
+      h("div", { class: "block-top" }, check, head, b.session ? minutesField(date, b) : null, menu),
       isOpen ? bodyEl(date, b) : null);
   }
 

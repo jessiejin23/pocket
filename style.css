@@ -60,6 +60,7 @@ select:focus, input:focus, textarea:focus { border-color: var(--ink); background
 
 .muted { color: var(--pencil); }
 .small { font-size: 13px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- shell ---------- */
 
@@ -205,16 +206,26 @@ textarea { width: 100%; resize: vertical; line-height: 1.45; }
 
 .block { border: var(--line); border-radius: var(--r-block); margin-bottom: 8px; background: var(--paper); }
 .block-top { display: flex; align-items: center; border-radius: calc(var(--r-block) - 1.5px); }
+.block-top > .check { margin-left: 13px; }
 .block.done .block-top { background: var(--glow); }
 .block.open.done .block-top { border-radius: calc(var(--r-block) - 1.5px) calc(var(--r-block) - 1.5px) 0 0; }
 .block-head {
   flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px;
   border: 0; background: none; text-align: left; cursor: pointer;
-  padding: 10px 6px 10px 14px; position: relative;
+  padding: 10px 6px 10px 10px; position: relative;
 }
 .block-name { font-weight: 650; }
 .block-detail { color: var(--ink); }
-.block-min { color: var(--pencil); font-size: 13px; }
+/* the minutes field on a session's header: looks like text until you touch it */
+.block-min { display: inline-flex; align-items: baseline; gap: 3px; flex: none; color: var(--pencil); font-size: 13px; padding: 0 2px; }
+.block-top .min-input {
+  width: 2.6em; padding: 1px 2px; font-size: 13px; text-align: right; color: var(--ink);
+  border: 0; border-bottom: 1px dashed var(--pencil); border-radius: 0; background: transparent;
+  -moz-appearance: textfield; appearance: textfield;
+}
+.min-input::-webkit-inner-spin-button, .min-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.block-top .min-input:hover { border-bottom-color: var(--ink); }
+.block-top .min-input:focus { border-bottom: 1px solid var(--ink); background: transparent; outline: none; }
 .block-count { margin-left: auto; font-size: 13px; color: var(--pencil); white-space: nowrap; }
 .block.done .block-count { color: var(--ink); font-weight: 600; }
 .block-body { border-top: var(--hairline); padding: 6px 14px 12px; }
@@ -703,3 +714,48 @@ a.ext { font-size: 12.5px; color: var(--pencil); }
 .boot.failed .boot-hint { opacity: 1; animation: none; }
 .boot-error { color: var(--ink); font-size: 14px; }
 @keyframes boot-hint { to { opacity: 1; } }
+
+/* ---------- perspective ---------- */
+
+.pv { max-width: 560px; margin: 0 auto; padding-top: 18px; }
+.pv-hero { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.pv-mascot { width: 104px; height: 100px; flex: none; --sw: 1.6px; }
+.pv-big { font-size: 26px; font-weight: 650; line-height: 1.1; white-space: nowrap; }
+.pv-num {
+  font-size: 82px; font-weight: 750; letter-spacing: -0.03em; line-height: 1;
+  background: linear-gradient(transparent 60%, var(--highlighter) 60%, var(--highlighter) 90%, transparent 90%); padding: 0 4px;
+}
+.pv-label { color: var(--pencil); margin-top: 6px; padding-left: 4px; }
+.pv-lines { text-align: center; margin-top: 22px; display: flex; flex-direction: column; gap: 2px; }
+.pv-lines b { font-weight: 650; }
+.pv-quiet { text-align: center; color: var(--pencil); font-size: 13.5px; margin-top: 10px; }
+.pv-log { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 20px 0 26px; }
+.pv-recent { width: 100%; max-width: 380px; font-size: 14px; }
+.pv-recent summary { cursor: pointer; text-align: center; color: var(--pencil); font-size: 13px; }
+.pv-recent[open] summary { margin-bottom: 4px; }
+.pv-entries { list-style: none; margin: 0; padding: 0; }
+.pv-entries li { display: flex; align-items: center; gap: 10px; padding: 3px 0; border-bottom: var(--hairline); }
+.pv-entries li:last-child { border-bottom: 0; }
+.pv-when { flex: 1; }
+.pv-mins { color: var(--pencil); min-width: 6.5em; text-align: right; }
+.pv-card { margin-bottom: 18px; }
+.pv-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.pv-card-head h2 { font-size: 18px; }
+.pv-text { white-space: pre-wrap; }
+.pv-card .pv-text { line-height: 1.55; }
+.pv-edit { width: 100%; line-height: 1.5; resize: vertical; }
+.pv-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.pv-how { margin-bottom: 30px; }
+.pv-how summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
+.pv-how .pv-text { color: var(--pencil); font-size: 14px; margin: 6px 0 8px; }
+.pv-edit-base { font-size: 13px; }
+.pv-hint { margin-bottom: 8px; }
+
+@media (max-width: 760px) {
+  .tabs .tab { font-size: 14px; }
+  .pv { padding-top: 4px; }
+  .pv-hero { gap: 12px; }
+  .pv-mascot { width: 80px; height: 77px; }
+  .pv-num { font-size: 64px; }
+  .pv-big { font-size: 22px; }
+}

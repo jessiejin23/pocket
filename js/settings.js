@@ -45,7 +45,8 @@ Pocket.screens.settings = (function () {
       counts: [
         plural(c.routines || 0, "routine"), plural(c.exercises || 0, "exercise"),
         plural(c.curricula || 0, "curriculum", "curricula"), plural(c.freestyleCards || 0, "freestyle card"),
-        plural(c.choreos || 0, "choreo"), plural(c.focuses || 0, "focus", "focuses"), plural(c.reviews || 0, "review")
+        plural(c.choreos || 0, "choreo"), plural(c.focuses || 0, "focus", "focuses"), plural(c.reviews || 0, "review"),
+        plural(c.timeEntries || 0, "time entry", "time entries")
       ].join(" · ")
     };
   }

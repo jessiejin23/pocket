@@ -33,7 +33,7 @@ test("the restore preview counts what's in a backup, without seasons or an inbox
   };
   const words = T.backupSummary(P.store.parseBackup(JSON.stringify(backup)).summary);
   assert.equal(words.days, "No training days in it yet.");
-  assert.equal(words.counts, "2 routines · 1 exercise · 1 curriculum · 0 freestyle cards · 1 choreo · 1 focus · 0 reviews");
+  assert.equal(words.counts, "2 routines · 1 exercise · 1 curriculum · 0 freestyle cards · 1 choreo · 1 focus · 0 reviews · 0 time entries");
   assert.doesNotMatch(words.counts, /season|inbox/);
 });
 

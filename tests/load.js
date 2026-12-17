@@ -5,7 +5,7 @@ const vm = require("vm");
 const fs = require("fs");
 const path = require("path");
 
-const CORE = ["js/dates.js", "js/seed.js", "js/store.js", "js/planner.js"];
+const CORE = ["js/dates.js", "js/seed.js", "js/store.js", "js/planner.js", "js/hours.js"];
 
 function fakeStorage(initial) {
   const m = new Map(Object.entries(initial || {}));

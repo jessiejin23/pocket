@@ -13,9 +13,14 @@ Settings → Backup → **Restore from a backup…** puts back an earlier versio
   leave it empty if you like) and **How long**, with the usual time already
   picked. The name shows on the session and in Week, in place of the
   routine, style, choreo or card name.
-- **Change a session's name or how long it is** → the session's `⋯` →
-  **Edit class…** (**Edit conditioning…**, and so on). Picking the usual time
-  again means Conditioning follows its routine's time.
+- **Change how long a session is** → click its minutes (on the session, next
+  to `⋯`) and type. Typing its usual time, or clearing the box, goes back to
+  the usual time (for Conditioning, its routine's).
+- **Change a session's name** → the session's `⋯` → **Edit class…**
+  (**Edit conditioning…**, and so on). Its length is there too.
+- **Mark a session done** → the checkbox at the left of the session. Ticking
+  the last item in it does the same. Done logs its minutes to your hours;
+  untick it and they come off.
 - **Do a session on another day** → open the day, then the session's `⋯` →
   **Move to another day…**.
 - **Drop a session** → its `⋯` → **Remove**.
@@ -36,7 +41,8 @@ Settings → Backup → **Restore from a backup…** puts back an earlier versio
   the time, before you start it.
 - **Take one item off for the day** → **×** next to it (**bring back** under
   the session undoes it).
-- **Finish a session without ticking everything** → `⋯` → **Mark done**.
+- **Finish a session without ticking everything** → tick the checkbox on the
+  session itself.
 
 ## Conditioning
 
@@ -91,6 +97,21 @@ Settings → Backup → **Restore from a backup…** puts back an earlier versio
   **Reset to the original template** puts the original back.
 - **Back up, restore, or move to a new laptop** → Settings → Backup (and see
   the README).
+
+## Perspective (your hours)
+
+- **Log time you didn't plan in Pocket** (a workshop, a rehearsal, a
+  performance) → Perspective → **+ Log time**: the date, dance, team or
+  conditioning, and minutes. Team time is only ever logged this way.
+- **Delete something you logged by hand** → **Recent entries** under
+  **+ Log time** → **×**. (Time from a session comes off when you untick the
+  session.)
+- **Change the Remember card** → **Edit** on the card, then **Save**. Line
+  breaks stay as you type them.
+- **Change the dance or team baseline** (hours before Pocket) → **How I got
+  these numbers** → **Edit baselines**.
+- **Change a session type's usual length or bucket** → ask Claude; they're
+  `TYPES` in `js/planner.js`.
 - **Change when the backup pop-up appears** (now: more than 7 days since the
   last backup) → ask Claude; it's the `7` in `backupDue` in `js/store.js`.
 - **Start over from the starter content** → Settings → Backup → **Reset to

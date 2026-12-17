@@ -1,6 +1,6 @@
 /* The app shell: the top bar with the five tabs, and switching between them
- * by the address (#week, #focus, #library, #settings; old #today links open
- * Week). Loaded last.
+ * by the address (#week, #focus, #library, #settings, #perspective; old
+ * #today links open Week). Loaded last.
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
 Pocket.screens = Pocket.screens || {};
@@ -12,7 +12,8 @@ Pocket.app = (function () {
     { id: "week", label: "Week" },
     { id: "focus", label: "Focus" },
     { id: "library", label: "Library" },
-    { id: "settings", label: "Settings" }
+    { id: "settings", label: "Settings" },
+    { id: "perspective", label: "Perspective" }
   ];
 
   var main, tabEls = {}, shownDate = D.today();
@@ -62,7 +63,9 @@ Pocket.app = (function () {
   }
 
   // A new browser: ask for the password, unlock the starter content, then open.
-  function gate() {
+  // opts (for the update to version 3, below): { title, text, onOpen(content), skip }.
+  function gate(opts) {
+    opts = opts || {};
     document.body.classList.add("locked");
     var input = h("input", { type: "password", autocomplete: "current-password", "aria-label": "Password", placeholder: "Password" });
     var msg = h("p", { class: "gate-msg", role: "status" });
@@ -80,7 +83,7 @@ Pocket.app = (function () {
           input.select();
           return;
         }
-        S.begin(content);
+        if (opts.onOpen) opts.onOpen(content); else S.begin(content);
         document.body.classList.remove("locked");
         launch();
       }).catch(function () {
@@ -92,9 +95,10 @@ Pocket.app = (function () {
     main.innerHTML = "";
     main.appendChild(h("div", { class: "gate" },
       Pocket.mascot.el("dance"),
-      h("h1", null, "Pocket is locked"),
-      h("p", { class: "muted" }, "Type the password to open it. You'll only be asked once in this browser."),
+      h("h1", null, opts.title || "Pocket is locked"),
+      h("p", { class: "muted" }, opts.text || "Type the password to open it. You'll only be asked once in this browser."),
       form, msg,
+      opts.skip ? h("button", { type: "button", class: "text-btn", onclick: function () { document.body.classList.remove("locked"); launch(); } }, "Not now") : null,
       problem ? h("p", { class: "muted small" }, problem) : null));
     if (!Pocket.LOCKED_STARTER || !Pocket.lock.available()) {
       btn.disabled = true;
@@ -155,9 +159,27 @@ Pocket.app = (function () {
     backupReminder();
   }
 
+  // After the update to version 3: the Remember card and "How I got these
+  // numbers" are personal, so they're in the locked starter content. Ask for
+  // the password once to add them ("Not now" asks again next time).
+  function needsStarterText() {
+    var p = S.get().perspective;
+    return !!(p && p.textPending && Pocket.LOCKED_STARTER && Pocket.lock.available() && Pocket.hours);
+  }
+  function starterTextGate() {
+    gate({
+      title: "Pocket has a new tab",
+      text: "Type the password once more to add your notes to Perspective: the Remember card and how you got your hours.",
+      skip: true,
+      onOpen: function (content) { S.change(function (d) { Pocket.hours.addStarterText(d, content); }); }
+    });
+  }
+
   function start() {
     shell();
-    if (S.load()) launch(); else gate();
+    if (!S.load()) gate();
+    else if (needsStarterText()) starterTextGate();
+    else launch();
     // Opened: take down the loading message from index.html.
     var boot = document.getElementById("boot");
     if (boot) boot.parentNode.removeChild(boot);

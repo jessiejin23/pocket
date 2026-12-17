@@ -9,7 +9,9 @@
  *              minutes: how long you set it for (0 = no set time); left out,
  *              the session's usual time applies (see defaultMinutes).
  *   done       { "sessionId|itemKey": true }    ticked items
- *   blockDone  { sessionId: true }              sessions marked done as a whole
+ *   blockDone  { sessionId: true }              sessions marked done: the checkbox on the
+ *                                               session. The one thing that says a session
+ *                                               is done (ticking its last item checks it too)
  *   logs       { routineItemId: "32 kg" }      weight/reps notes
  *   used       { sessionId: { cur, group } }   which foundations style a session used
  *   removed    { "sessionId|itemKey": true }   items taken off for that day
@@ -20,6 +22,11 @@
  * routine, Foundations from a curriculum, Choreo drill from the top of your
  * Drilling list, Freestyle with a random card. The functions at the bottom
  * change data.days; everything above them only reads.
+ *
+ * Time: a session marked done logs its minutes to its bucket (dance or
+ * conditioning) in data.timeLog, as { id, date, bucket, minutes, sessionId }.
+ * syncLog keeps that entry in step whenever the session changes: unmarked,
+ * removed, moved, or given another length. See hours.js for the rest.
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
 
@@ -27,12 +34,13 @@ Pocket.planner = (function () {
   var D = Pocket.dates;
 
   // The six session types. Built in: they aren't settings.
+  // minutes: the usual length. bucket: where its time is logged when it's done.
   var TYPES = [
-    { id: "conditioning", name: "Conditioning", fill: "routine", named: true },
-    { id: "foundations", name: "Foundations", fill: "curriculum", minutes: 20, count: 3, named: true },
-    { id: "choreo", name: "Choreo drill", fill: "choreo", minutes: 60, named: true },
-    { id: "freestyle", name: "Freestyle", fill: "freestyle", count: 1, named: true },
-    { id: "class", name: "Class", fill: "items", minutes: 90, named: true, items: [{ id: "class-1", name: "Take class" }],
+    { id: "conditioning", name: "Conditioning", fill: "routine", minutes: 45, named: true, bucket: "conditioning" },
+    { id: "foundations", name: "Foundations", fill: "curriculum", minutes: 20, count: 3, named: true, bucket: "dance" },
+    { id: "choreo", name: "Choreo drill", fill: "choreo", minutes: 60, named: true, bucket: "dance" },
+    { id: "freestyle", name: "Freestyle", fill: "freestyle", minutes: 15, count: 1, named: true, bucket: "dance" },
+    { id: "class", name: "Class", fill: "items", minutes: 90, named: true, bucket: "dance", items: [{ id: "class-1", name: "Take class" }],
       note: "Post your run + notes to Instagram.", addChoreoButton: true },
     { id: "rest", name: "Rest", fill: "items", session: false,
       items: [{ id: "rest-1", name: "Full-body stretch" }, { id: "rest-2", name: "Hips + hamstrings" }, { id: "rest-3", name: "Early night (8+ hrs)" }] }
@@ -45,15 +53,24 @@ Pocket.planner = (function () {
   function typeOf(id) { return find(TYPES, id); }
 
   // A session's usual length when you haven't set one: its routine's for
-  // Conditioning, the type's own otherwise (null: no set time). Rest has none.
+  // Conditioning (45 minutes if the routine doesn't say), the type's own
+  // otherwise. Rest has none.
   function defaultMinutes(data, type, routineId) {
     var t = typeOf(type);
     if (!t || t.session === false) return null;
     if (t.fill === "routine") {
       var r = find(data.routines, routineId) || (data.routines || [])[0];
-      return r && r.minutes != null ? r.minutes : null;
+      if (r && r.minutes) return r.minutes;
     }
     return t.minutes || null;
+  }
+
+  // How long a planned session is: what you set, or its usual length. 0 for Rest.
+  function minutesOf(data, session) {
+    var t = typeOf(session.type);
+    if (!t || t.session === false) return 0;
+    if (session.minutes != null) return session.minutes;
+    return defaultMinutes(data, session.type, session.routineId) || 0;
   }
 
   // Tidy what a person typed for a session: a short name, a whole number of minutes.
@@ -133,7 +150,6 @@ Pocket.planner = (function () {
     if (!routine) { block.empty = "No routines yet. Add one in Library, under Conditioning."; return; }
     block.detail = routine.name;
     block.routineId = routine.id;
-    if (spec.minutes == null && routine.minutes != null) block.minutes = routine.minutes;
     if (routine.note) block.note = block.note ? block.note + " " + routine.note : routine.note;
     (routine.sections || []).forEach(function (sec) {
       // A section marked "oneTick" (like the warm-up) is a single item to tick.
@@ -250,10 +266,11 @@ Pocket.planner = (function () {
   // Build one session's block for a date.
   function makeBlock(data, date, session, h, day) {
     var t = typeOf(session.type) || typeOf("rest");
-    var set = session.minutes != null && t.session !== false;
     var block = {
-      key: session.id, type: t.id, fill: t.fill, name: t.name,
-      detail: "", minutes: set ? (session.minutes || null) : (t.minutes || null), count: t.count || null, note: t.note || "",
+      key: session.id, type: t.id, fill: t.fill, name: t.name, bucket: t.bucket || null,
+      detail: "", minutes: minutesOf(data, Object.assign({}, session, { type: t.id })) || null,
+      usual: defaultMinutes(data, t.id, session.routineId),
+      count: t.count || null, note: t.note || "",
       session: t.session !== false, items: [], empty: null
     };
     if (t.fill === "routine") fillRoutine(data, session, block, h);
@@ -275,7 +292,7 @@ Pocket.planner = (function () {
     block.doneCount = block.items.filter(function (it) { return it.done; }).length;
     block.total = block.items.length;
     block.markedDone = !!(day.blockDone && day.blockDone[block.key]);
-    block.done = block.markedDone || (block.total > 0 && block.doneCount === block.total);
+    block.done = block.markedDone;
     return block;
   }
 
@@ -357,6 +374,23 @@ Pocket.planner = (function () {
     day.sessions = (day.sessions || []).filter(function (s) { return s.id !== key; });
     clearState(day, key);
     tidy(data, date);
+    syncLog(data, date, key);
+  }
+
+  // Keep a session's entry in the time log in step with it: there while the
+  // session is marked done and has a bucket and some minutes, gone otherwise.
+  function syncLog(data, date, key) {
+    var day = (data.days || {})[date] || {};
+    var s = find(day.sessions, key), t = s && typeOf(s.type);
+    var minutes = s ? minutesOf(data, s) : 0;
+    var log = data.timeLog || (data.timeLog = []);
+    var entry = log.filter(function (e) { return e.sessionId === key; })[0];
+    if (s && t && t.bucket && minutes > 0 && day.blockDone && day.blockDone[key]) {
+      if (!entry) log.push(entry = { id: Pocket.store.uid("t"), sessionId: key });
+      entry.date = date; entry.bucket = t.bucket; entry.minutes = minutes;
+    } else if (entry) {
+      data.timeLog = log.filter(function (e) { return e !== entry; });
+    }
   }
 
   // Move a session to another day. It arrives fresh: nothing ticked yet.
@@ -378,6 +412,7 @@ Pocket.planner = (function () {
     var f = cleanFields(fields);
     if (!(typeOf(s.type) || {}).named) delete f.title;
     Object.keys(f).forEach(function (k) { if (f[k] === undefined || f[k] === "") delete s[k]; else s[k] = f[k]; });
+    syncLog(data, date, key);
   }
 
   function sessionOf(data, date, key) { return find(((data.days || {})[date] || {}).sessions, key); }
@@ -398,21 +433,26 @@ Pocket.planner = (function () {
     return n;
   }
 
-  // Tick or untick an item. `block` is the planned block it's in.
+  // Tick or untick an item. `block` is the planned block it's in. Ticking the
+  // last one marks the session done; unticking one later leaves it done.
   function toggleItem(data, date, block, itemKey) {
     var day = dayOf(data, date);
     var done = bag(day, "done");
     var k = block.key + "|" + itemKey;
     if (done[k]) delete done[k]; else done[k] = true;
     if (block.curriculumId) bag(day, "used")[block.key] = { cur: block.curriculumId, group: block.group };
+    var all = block.items.length && block.items.every(function (it) { return !!done[block.key + "|" + it.key]; });
+    if (done[k] && all && !block.done) setBlockDone(data, date, block, true);
     return !!done[k];
   }
 
+  // The checkbox on a session: done or not. Logs (or takes off) its time.
   function setBlockDone(data, date, block, value) {
     var day = dayOf(data, date);
     var bd = bag(day, "blockDone");
     if (value) bd[block.key] = true; else delete bd[block.key];
     if (value && block.curriculumId) bag(day, "used")[block.key] = { cur: block.curriculumId, group: block.group };
+    syncLog(data, date, block.key);
   }
 
   function setLog(data, date, logKey, value) {
@@ -448,7 +488,7 @@ Pocket.planner = (function () {
   }
 
   return {
-    TYPES: TYPES, typeOf: typeOf, defaultMinutes: defaultMinutes, sessionOf: sessionOf,
+    TYPES: TYPES, typeOf: typeOf, defaultMinutes: defaultMinutes, minutesOf: minutesOf, sessionOf: sessionOf, syncLog: syncLog,
     history: history, planDay: planDay, weekSummary: weekSummary,
     focusList: focusList, drillingList: drillingList, choreoName: choreoName,
     addSession: addSession, removeSession: removeSession, moveSession: moveSession, setSession: setSession,
