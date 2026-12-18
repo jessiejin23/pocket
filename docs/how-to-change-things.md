@@ -13,9 +13,10 @@ Settings → Backup → **Restore from a backup…** puts back an earlier versio
   leave it empty if you like) and **How long**, with the usual time already
   picked. The name shows on the session and in Week, in place of the
   routine, style, choreo or card name.
-- **Change how long a session is** → click its minutes (on the session, next
-  to `⋯`) and type. Typing its usual time, or clearing the box, goes back to
-  the usual time (for Conditioning, its routine's).
+- **Change how long a session is** → the little time menu on the session,
+  next to `⋯`: every 15 minutes (15 min, 30 min, 45 min, 1 hr…), plus its
+  usual time. Picking the usual time goes back to following it (for
+  Conditioning, its routine's).
 - **Change a session's name** → the session's `⋯` → **Edit class…**
   (**Edit conditioning…**, and so on). Its length is there too.
 - **Mark a session done** → the checkbox at the left of the session. Ticking
@@ -102,7 +103,7 @@ Settings → Backup → **Restore from a backup…** puts back an earlier versio
 
 - **Log time you didn't plan in Pocket** (a workshop, a rehearsal, a
   performance) → Perspective → **+ Log time**: the date, dance, team or
-  conditioning, and minutes. Team time is only ever logged this way.
+  conditioning, and how long (every 15 minutes, up to 8 hours). Team time is only ever logged this way.
 - **Delete something you logged by hand** → **Recent entries** under
   **+ Log time** → **×**. (Time from a session comes off when you untick the
   session.)

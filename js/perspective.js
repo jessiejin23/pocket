@@ -15,13 +15,16 @@ Pocket.screens.perspective = (function () {
 
   function redraw() { Pocket.app.render(); }
 
-  // "+ Log time": a date, a bucket and minutes, for anything not planned in Pocket.
+  // "+ Log time": a date, a bucket and how long (every 15 minutes, up to
+  // 8 hours), for anything not planned in Pocket.
+  var LOG_LENGTHS = [];
+  for (var m = 15; m <= 480; m += 15) LOG_LENGTHS.push(m);
   function logDialog() {
     var date = h("input", { type: "date", value: D.today() });
     var bucket = ui.select(H.BUCKETS.map(function (b) { return { value: b.id, label: b.name }; }), "dance");
-    var minutes = h("input", { type: "number", min: "1", max: "1440", step: "10", inputmode: "numeric", placeholder: "e.g. 120" });
-    var box = ui.dialog("Log time", h("div", null,
-      ui.field("Date", date), ui.field("Bucket", bucket), ui.field("Minutes", minutes)
+    var minutes = ui.select(LOG_LENGTHS.map(function (m) { return { value: String(m), label: ui.duration(m) }; }), "60");
+    ui.dialog("Log time", h("div", null,
+      ui.field("Date", date), ui.field("Bucket", bucket), ui.field("How long", minutes)
     ), [
       { label: "Cancel" },
       {
@@ -35,10 +38,6 @@ Pocket.screens.perspective = (function () {
         }
       }
     ]);
-    minutes.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") { e.preventDefault(); box.querySelector(".btn.primary").click(); }
-    });
-    minutes.focus();
   }
 
   // The last 10 entries logged by hand, collapsed until opened.

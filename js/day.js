@@ -3,7 +3,7 @@
  * screen uses it for the day you open.
  *
  * Each session's header has a checkbox (done or not: the one place that says
- * so, and what logs its time) and a small minutes field you can type into.
+ * so, and what logs its time) and a small menu for how long it is.
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
 
@@ -55,15 +55,18 @@ Pocket.day = (function () {
     ui.dialog("Move " + b.name + " to…", body, [{ label: "Cancel" }]);
   }
 
-  // How long a session is: a choice of lengths, with its usual one (and
-  // whatever it's set to now) always in the list.
+  // How long a session is: a choice of lengths every 15 minutes, with its
+  // usual one (and whatever it's set to now) always in the list, even off
+  // the 15s (Foundations' 20 minutes, a 50-minute routine).
   var LENGTHS = [];
-  for (var m = 10; m <= 180; m += 10) LENGTHS.push(m);   // every 10 minutes, up to 3 hours
-  function lengthSelect(current, usual) {
+  for (var m = 15; m <= 180; m += 15) LENGTHS.push(m);   // every 15 minutes, up to 3 hours
+  function lengths(current, usual) {
     var list = LENGTHS.slice();
     [current, usual].forEach(function (m) { if (m != null && list.indexOf(m) < 0) list.push(m); });
-    list.sort(function (a, b) { return a - b; });
-    return ui.select(list.map(function (m) {
+    return list.sort(function (a, b) { return a - b; });
+  }
+  function lengthSelect(current, usual) {
+    return ui.select(lengths(current, usual).map(function (m) {
       return { value: String(m), label: ui.duration(m) + (m === usual ? " (usual)" : "") };
     }), String(current));
   }
@@ -146,24 +149,18 @@ Pocket.day = (function () {
     S.notify();
   }
 
-  // The small minutes field on a session's header. Typing its usual length
-  // (or clearing it) goes back to following the usual length.
-  function minutesField(date, b) {
-    var inp = h("input", {
-      type: "number", class: "min-input", min: "0", max: "600", step: "10", inputmode: "numeric",
-      "aria-label": "Minutes for " + label(b), title: "How long, in minutes. Logged to your hours when you mark it done."
-    });
-    inp.value = String(b.minutes || 0);
-    var last = inp.value;
-    inp.addEventListener("change", function () {
-      var v = inp.value.trim();
-      if (v === last) return;
-      var n = v === "" ? b.usual : Math.max(0, Math.min(600, Math.round(Number(v))));
-      if (n == null || isNaN(n)) { inp.value = last; return; }
+  // The small menu on a session's header for how long it is. Picking its
+  // usual length goes back to following the usual length.
+  function lengthMenu(date, b) {
+    var current = b.minutes || 0;
+    var sel = ui.select(lengths(current, b.usual).map(function (m) { return { value: String(m), label: ui.duration(m) }; }), String(current), function (v) {
+      var n = Number(v);
       S.change(function (data) { P.setSession(data, date, b.key, { minutes: n === b.usual ? undefined : n }); });
     });
-    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
-    return h("label", { class: "block-min" }, inp, h("span", null, "min"));
+    sel.className = "min-select";
+    sel.setAttribute("aria-label", "How long " + label(b) + " is");
+    sel.title = "How long it is. Logged to your hours when you mark it done.";
+    return sel;
   }
 
   function label(b) { return b.title ? b.name + ": " + b.title : b.name; }
@@ -359,7 +356,7 @@ Pocket.day = (function () {
     ], "Options for " + b.name);
 
     return h("section", { class: "block" + (b.done ? " done" : "") + (isOpen ? " open" : "") },
-      h("div", { class: "block-top" }, check, head, b.session ? minutesField(date, b) : null, menu),
+      h("div", { class: "block-top" }, check, head, b.session ? lengthMenu(date, b) : null, menu),
       isOpen ? bodyEl(date, b) : null);
   }
 

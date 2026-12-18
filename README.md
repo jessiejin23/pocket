@@ -17,7 +17,7 @@ the files are unreadable without it. The password isn't written anywhere.
   today is open: click a session to open it and tick things off with one
   click, or click another day to open that one. Each session has a checkbox
   (tick it when the session is done; ticking its last item ticks it too) and
-  its minutes, which you can click and type over. A session's `⋯` menu changes
+  how long it is, which you can change from its little menu (every 15 minutes). A session's `⋯` menu changes
   its name and time, moves it to another day or removes it. Beside it: your top 3
   focuses. A small line under the days says how many sessions you've done
   this week, with **Copy last week** next to it.
@@ -45,7 +45,8 @@ When you tick a session done, its minutes go into its bucket; untick it and
 they come off. Usual lengths: class 1 hr 30 min, choreo drill 1 hr,
 foundations 20 min, freestyle 15 min, conditioning its routine's time (45 min
 if the routine doesn't say). Rest never counts. To change a session's time,
-click its minutes and type.
+pick a new time from the little menu on the session (every 15 minutes:
+15 min, 30 min, 45 min, 1 hr…).
 
 The big number is your dance hours before Pocket (the baseline) plus the
 dance time logged in Pocket. Under it: this month, everything logged in
