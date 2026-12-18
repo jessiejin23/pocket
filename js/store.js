@@ -21,13 +21,15 @@ Pocket.store = (function () {
     1: function (d) { return toV2(d, D.today()); },
     // Version 3 ("perspective"): time is logged in data.timeLog, sessions are
     // done only when marked done, and data.perspective holds the baselines.
-    2: function (d) { return toV3(d); }
+    2: function (d) { return toV3(d); },
+    // Version 4: the Perspective baselines and breakdown, corrected.
+    3: function (d) { return toV4(d); }
   };
 
   // ---------- version 2 → 3 ----------
 
-  // Hours before Pocket, as of the version 3 starter.
-  var V3_BASELINES = { dance: 480, team: 930 };
+  // Hours before Pocket, as of the starter (corrected in version 4).
+  var BASELINES = { dance: 615, team: 1060 };
 
   function toV3(d) {
     var P = Pocket.planner;
@@ -48,8 +50,26 @@ Pocket.store = (function () {
     // The Remember card and the breakdown are personal, so they come from the
     // locked starter: app.js asks for the password once to add them.
     if (!d.perspective) {
-      d.perspective = { danceBaseline: V3_BASELINES.dance, teamBaseline: V3_BASELINES.team, remember: "", breakdown: "", textPending: true };
+      d.perspective = { danceBaseline: BASELINES.dance, teamBaseline: BASELINES.team, remember: "", breakdown: "", textPending: true };
     }
+    return d;
+  }
+
+  // ---------- version 3 → 4 ----------
+
+  // The first baselines were too low. Ones still at those first numbers get
+  // the corrected ones; ones you changed stay yours. The breakdown text is
+  // personal, so its correction is locked with the old text and swapped in
+  // by upgrade.js (data.upgradeCheck), as the version 2 wording was. Data
+  // still waiting for the password gets the corrected text from the starter.
+  var FIRST_BASELINES = { dance: 480, team: 930 };
+
+  function toV4(d) {
+    var p = d.perspective;
+    if (!p) return d;
+    if (p.danceBaseline === FIRST_BASELINES.dance) p.danceBaseline = BASELINES.dance;
+    if (p.teamBaseline === FIRST_BASELINES.team) p.teamBaseline = BASELINES.team;
+    if (p.breakdown) (d.upgradeCheck || (d.upgradeCheck = [])).push({ kind: "perspective", id: "breakdown", text: p.breakdown });
     return d;
   }
 
@@ -371,7 +391,7 @@ Pocket.store = (function () {
   return {
     KEY: KEY, MIGRATIONS: MIGRATIONS,
     load: load, begin: begin, save: save, get: get, change: change, quiet: quiet, subscribe: subscribe, notify: notify,
-    persist: persist, migrate: migrate, fresh: fresh, uid: uid, clone: clone, _toV2: toV2, _toV3: toV3,
+    persist: persist, migrate: migrate, fresh: fresh, uid: uid, clone: clone, _toV2: toV2, _toV3: toV3, _toV4: toV4,
     backupFile: backupFile, parseBackup: parseBackup, summarize: summarize,
     restore: restore, reset: reset, backupDue: backupDue,
     problem: function () { return problem; },

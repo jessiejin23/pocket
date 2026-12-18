@@ -1,7 +1,7 @@
 /* Version 2 gave the starter content new wording for its focuses (and took
- * names out of two strengths). Data saved before then still has the old
- * starter wording wherever you hadn't changed it, and this swaps it for the
- * new wording, once.
+ * names out of two strengths), and version 4 a corrected Perspective
+ * breakdown. Data saved before then still has the old starter wording
+ * wherever you hadn't changed it, and this swaps it for the new wording, once.
  *
  * The new wording is personal, so it isn't here in plain text. Each new text
  * in js/upgrade.locked.js is encrypted with a key made from the OLD text it
@@ -9,7 +9,7 @@
  * old text, word for word, can make the key; text you edited never matches,
  * so it's left as it is.
  *
- * The migration to version 2 (store.js) leaves the old wording in
+ * The migrations to versions 2 and 4 (store.js) leave the old wording in
  * data.upgradeCheck; this runs as soon as the app sees it, then removes it.
  */
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
@@ -49,7 +49,8 @@ Pocket.upgrade = (function () {
   function applySwaps(data, list) {
     var lists = { focus: data.focuses || [], strength: data.strengths || [] };
     (list || []).forEach(function (s) {
-      var item = (lists[s.kind] || []).filter(function (x) { return x.id === s.id; })[0];
+      var item = s.kind === "perspective" ? data.perspective
+        : (lists[s.kind] || []).filter(function (x) { return x.id === s.id; })[0];
       if (item) Object.keys(s.fields).forEach(function (k) { item[k] = s.fields[k]; });
     });
     delete data.upgradeCheck;
@@ -60,7 +61,8 @@ Pocket.upgrade = (function () {
     var S = Pocket.store, data = S.get();
     if (!data || !data.upgradeCheck || running) return;
     running = true;
-    var work = available() ? swaps(data.upgradeCheck, Pocket.UPGRADE_V2) : Promise.resolve([]);
+    var boxes = (Pocket.UPGRADE_V2 || []).concat(Pocket.UPGRADE_V4 || []);
+    var work = available() ? swaps(data.upgradeCheck, boxes) : Promise.resolve([]);
     work.catch(function () { return []; }).then(function (list) {
       running = false;
       S.change(function (d) { applySwaps(d, list); });

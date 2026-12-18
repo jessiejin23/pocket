@@ -98,7 +98,7 @@ sample data, and skip when the starter isn't available.
 | `tools/lock.js` | Lock / unlock the starter content and the brief in Node |
 | `tools/stamp.js` | Writes `js/version.js`, so a reload fetches the new files after an update |
 | `js/store.js` | **The only code that touches storage** (`localStorage`, key `pocket`): load, save, migrations, backup/restore |
-| `js/upgrade.js`, `js/upgrade.locked.js` | One-time, after the update to version 2: swaps untouched version 1 starter wording for the new wording (locked with the old text) |
+| `js/upgrade.js`, `js/upgrade.locked.js` | One-time, after the updates to versions 2 and 4: swaps untouched old starter wording (focuses, strengths, the Perspective breakdown) for the new wording, locked with the old text |
 | `js/planner.js` | Pure logic: the six session types (usual minutes, bucket), any day's checklist from its planned sessions, the functions that plan and change a day; `syncLog` keeps a done session's time entry in step |
 | `js/hours.js` | Pure logic for hours: the three buckets, the Perspective numbers, time logged by hand, baselines, the Remember card |
 | `js/review-logic.js` | Pure logic for the review: the prompt, the training-volume summary, parsing the AI's reply, applying decisions |
@@ -156,7 +156,7 @@ editing, and make new ones with `store.uid()`.
 
 ## Migrations
 
-`data.schemaVersion` must equal `Pocket.seed.SCHEMA_VERSION` (now 3). To
+`data.schemaVersion` must equal `Pocket.seed.SCHEMA_VERSION` (now 4). To
 change the data's shape:
 
 1. Bump `SCHEMA_VERSION` in `js/seed.js`, and update the starter content to
@@ -173,6 +173,10 @@ wording in `data.upgradeCheck` for `js/upgrade.js`, which swaps it for the new
 wording once and removes it. Version 2 → 3 (`toV3`) ticks the checkbox of
 every session that counted as done (all items ticked used to be enough), logs
 their time, and adds `perspective` with the baselines and `textPending`.
+Version 3 → 4 (`toV4`) corrects the first baselines (only where they're still
+the first numbers) and leaves the breakdown in `data.upgradeCheck`, so
+`js/upgrade.js` swaps in the corrected text (`UPGRADE_V4`, locked with the old
+text) without asking for the password.
 
 ## Session types
 

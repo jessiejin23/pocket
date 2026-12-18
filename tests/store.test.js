@@ -239,3 +239,19 @@ test("a backup keeps the time log and the baselines", () => {
   assert.deepEqual(back.data.perspective, d.perspective);
   assert.equal(back.summary.counts.timeEntries, 2);
 });
+
+test("version 3 data becomes version 4: the first baselines are corrected, changed ones kept", () => {
+  const first = S._toV4({ perspective: { danceBaseline: 480, teamBaseline: 930, remember: "R", breakdown: "Old sums" } });
+  assert.deepEqual([first.perspective.danceBaseline, first.perspective.teamBaseline], [615, 1060]);
+  // The breakdown waits in upgradeCheck for upgrade.js, which swaps it if it's the old starter text.
+  assert.deepEqual(first.upgradeCheck, [{ kind: "perspective", id: "breakdown", text: "Old sums" }]);
+  assert.equal(first.perspective.remember, "R");
+  const mine = S._toV4({ perspective: { danceBaseline: 500, teamBaseline: 930, breakdown: "" } });
+  assert.deepEqual([mine.perspective.danceBaseline, mine.perspective.teamBaseline], [500, 1060]);
+  assert.equal(mine.upgradeCheck, undefined);                  // nothing to swap: the password screen brings it
+  // Straight from version 2, the baselines are the corrected ones already.
+  const v2 = S._toV2(v1Data(), "2030-01-10");
+  v2.schemaVersion = 2;
+  const d = S.migrate(v2);
+  assert.deepEqual([d.perspective.danceBaseline, d.perspective.teamBaseline], [615, 1060]);
+});

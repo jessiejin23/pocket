@@ -43,3 +43,16 @@ test("untouched old wording is swapped for the new; edited wording is left alone
   assert.equal(data.strengths[0].evidence, "");
   assert.equal(data.upgradeCheck, undefined);
 });
+
+test("an untouched Perspective breakdown is swapped for the corrected one", async () => {
+  const oldText = "Dance ≈ 10 h\n- Some classes: ~10";
+  const boxes = [box("perspective", "breakdown", oldText, { breakdown: "Dance ≈ 12 h\n- Some classes: ~12" })];
+  const data = { focuses: [], strengths: [], perspective: { danceBaseline: 12, breakdown: oldText }, upgradeCheck: [{ kind: "perspective", id: "breakdown", text: oldText }] };
+  U.applySwaps(data, await U.swaps(data.upgradeCheck, boxes));
+  assert.equal(data.perspective.breakdown, "Dance ≈ 12 h\n- Some classes: ~12");
+  assert.equal(data.perspective.danceBaseline, 12);
+  // Any other text can't open the box, so it stays as it is.
+  const other = { focuses: [], strengths: [], perspective: { breakdown: "Something else" }, upgradeCheck: [{ kind: "perspective", id: "breakdown", text: "Something else" }] };
+  U.applySwaps(other, await U.swaps(other.upgradeCheck, boxes));
+  assert.equal(other.perspective.breakdown, "Something else");
+});
