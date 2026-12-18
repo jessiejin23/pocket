@@ -56,8 +56,7 @@ Pocket.day = (function () {
   }
 
   // How long a session is: a choice of lengths every 15 minutes, with its
-  // usual one (and whatever it's set to now) always in the list, even off
-  // the 15s (Foundations' 20 minutes, a 50-minute routine).
+  // usual one (and whatever it's set to now) always in the list.
   var LENGTHS = [];
   for (var m = 15; m <= 180; m += 15) LENGTHS.push(m);   // every 15 minutes, up to 3 hours
   function lengths(current, usual) {

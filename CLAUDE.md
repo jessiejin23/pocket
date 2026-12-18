@@ -142,7 +142,8 @@ breaks kept). The numbers are worked out by `hours.totals()`, never stored.
 `days[date].sessions` is what you planned (`{ id, type, routineId?,
 curriculumId?, title?, minutes? }`: `title` the name you gave it (any type but Rest), `minutes` the
 length you set; left out, `planner.defaultMinutes` applies: class 90, choreo
-60, foundations 20, freestyle 15, conditioning its routine's or 45, Rest none), and
+60, foundations 15, freestyle 15, conditioning its routine's to the nearest 15
+or 45, Rest none; every time you pick is a 15-minute step), and
 `planner.planDay(data, date)` fills each session with items fresh every time:
 Conditioning from its routine, Foundations from a curriculum (rotating),
 Choreo drill from the top of Drilling, Freestyle with a random card, Class and
@@ -156,7 +157,7 @@ editing, and make new ones with `store.uid()`.
 
 ## Migrations
 
-`data.schemaVersion` must equal `Pocket.seed.SCHEMA_VERSION` (now 4). To
+`data.schemaVersion` must equal `Pocket.seed.SCHEMA_VERSION` (now 5). To
 change the data's shape:
 
 1. Bump `SCHEMA_VERSION` in `js/seed.js`, and update the starter content to
@@ -176,7 +177,8 @@ their time, and adds `perspective` with the baselines and `textPending`.
 Version 3 → 4 (`toV4`) corrects the first baselines (only where they're still
 the first numbers) and leaves the breakdown in `data.upgradeCheck`, so
 `js/upgrade.js` swaps in the corrected text (`UPGRADE_V4`, locked with the old
-text) without asking for the password.
+text) without asking for the password. Version 4 → 5 (`toV5`) re-syncs every
+done session's time entry after the usual lengths moved to 15-minute steps.
 
 ## Session types
 

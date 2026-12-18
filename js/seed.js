@@ -34,7 +34,7 @@
 var Pocket = globalThis.Pocket || (globalThis.Pocket = {});
 
 Pocket.seed = (function () {
-  var SCHEMA_VERSION = 4;
+  var SCHEMA_VERSION = 5;
 
   // content: the unlocked starter content. Returns a fresh copy, ready to use.
   function build(content, today) {

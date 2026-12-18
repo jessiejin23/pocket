@@ -255,3 +255,20 @@ test("version 3 data becomes version 4: the first baselines are corrected, chang
   const d = S.migrate(v2);
   assert.deepEqual([d.perspective.danceBaseline, d.perspective.teamBaseline], [615, 1060]);
 });
+
+test("version 4 data becomes version 5: done sessions' time follows the 15-minute usual lengths", () => {
+  const d = {
+    routines: [{ id: "r1", name: "Legs", minutes: 50, sections: [] }], curricula: [], choreos: [], freestyle: [], settings: {},
+    days: { "2030-01-07": {
+      sessions: [{ id: "a", type: "foundations" }, { id: "b", type: "conditioning", routineId: "r1" }, { id: "c", type: "class", minutes: 40 }, { id: "e", type: "choreo" }],
+      blockDone: { a: true, b: true, c: true } } },
+    timeLog: [
+      { id: "t1", date: "2030-01-07", bucket: "dance", minutes: 20, sessionId: "a" },
+      { id: "t2", date: "2030-01-07", bucket: "conditioning", minutes: 50, sessionId: "b" },
+      { id: "t3", date: "2030-01-07", bucket: "dance", minutes: 40, sessionId: "c" },
+      { id: "t4", date: "2030-01-06", bucket: "team", minutes: 100 }
+    ]
+  };
+  S._toV5(d);
+  assert.deepEqual(d.timeLog.map((e) => [e.id, e.minutes]), [["t1", 15], ["t2", 45], ["t3", 40], ["t4", 100]]);   // a time you picked, and one logged by hand, stay
+});

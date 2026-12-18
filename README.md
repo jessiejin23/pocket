@@ -43,8 +43,8 @@ Time is counted in three buckets that never mix:
 
 When you tick a session done, its minutes go into its bucket; untick it and
 they come off. Usual lengths: class 1 hr 30 min, choreo drill 1 hr,
-foundations 20 min, freestyle 15 min, conditioning its routine's time (45 min
-if the routine doesn't say). Rest never counts. To change a session's time,
+foundations 15 min, freestyle 15 min, conditioning its routine's time to the
+nearest 15 minutes (45 min if the routine doesn't say). Rest never counts. To change a session's time,
 pick a new time from the little menu on the session (every 15 minutes:
 15 min, 30 min, 45 min, 1 hr…).
 

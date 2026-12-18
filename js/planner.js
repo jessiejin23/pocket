@@ -37,7 +37,7 @@ Pocket.planner = (function () {
   // minutes: the usual length. bucket: where its time is logged when it's done.
   var TYPES = [
     { id: "conditioning", name: "Conditioning", fill: "routine", minutes: 45, named: true, bucket: "conditioning" },
-    { id: "foundations", name: "Foundations", fill: "curriculum", minutes: 20, count: 3, named: true, bucket: "dance" },
+    { id: "foundations", name: "Foundations", fill: "curriculum", minutes: 15, count: 3, named: true, bucket: "dance" },
     { id: "choreo", name: "Choreo drill", fill: "choreo", minutes: 60, named: true, bucket: "dance" },
     { id: "freestyle", name: "Freestyle", fill: "freestyle", minutes: 15, count: 1, named: true, bucket: "dance" },
     { id: "class", name: "Class", fill: "items", minutes: 90, named: true, bucket: "dance", items: [{ id: "class-1", name: "Take class" }],
@@ -53,14 +53,14 @@ Pocket.planner = (function () {
   function typeOf(id) { return find(TYPES, id); }
 
   // A session's usual length when you haven't set one: its routine's for
-  // Conditioning (45 minutes if the routine doesn't say), the type's own
-  // otherwise. Rest has none.
+  // Conditioning, to the nearest 15 minutes (45 if the routine doesn't say),
+  // the type's own otherwise. Rest has none. Times go in 15-minute steps.
   function defaultMinutes(data, type, routineId) {
     var t = typeOf(type);
     if (!t || t.session === false) return null;
     if (t.fill === "routine") {
       var r = find(data.routines, routineId) || (data.routines || [])[0];
-      if (r && r.minutes) return r.minutes;
+      if (r && r.minutes) return Math.max(15, Math.round(r.minutes / 15) * 15);
     }
     return t.minutes || null;
   }

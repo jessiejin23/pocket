@@ -72,7 +72,7 @@ test("Conditioning starts on your first routine and can switch to another", () =
   assert.equal(s.routineId, "r1");
   let b = only(d, MON);
   assert.equal(b.detail, "Legs");
-  assert.equal(b.minutes, 40);
+  assert.equal(b.minutes, 45);                                     // its 40 minutes, to the nearest 15
   assert.deepEqual(b.items.map((i) => i.name), ["Warm-up", "Squat", "Plank"]);
   PL.setSession(d, MON, s.id, { routineId: "r2" });
   b = only(d, MON);
@@ -144,13 +144,13 @@ test("a session is done when its checkbox is ticked; ticking its last item ticks
 test("marking a session done logs its minutes to its bucket; unmarking takes them off", () => {
   const d = sample();
   const cls = PL.addSession(d, MON, "class");
-  const con = PL.addSession(d, MON, "conditioning");              // follows its routine: 40 minutes
+  const con = PL.addSession(d, MON, "conditioning");              // follows its routine: 40 minutes → 45
   const fs = PL.addSession(d, MON, "freestyle");
   PL.addSession(d, MON, "rest");
   const blocks = () => PL.planDay(d, MON).blocks;
   blocks().forEach((b) => PL.setBlockDone(d, MON, b, true));
   const log = () => d.timeLog.map((e) => [e.date, e.bucket, e.minutes, e.sessionId]);
-  assert.deepEqual(log(), [[MON, "dance", 90, cls.id], [MON, "conditioning", 40, con.id], [MON, "dance", 15, fs.id]]);  // Rest: nothing
+  assert.deepEqual(log(), [[MON, "dance", 90, cls.id], [MON, "conditioning", 45, con.id], [MON, "dance", 15, fs.id]]);  // Rest: nothing
   PL.setBlockDone(d, MON, blocks()[0], false);
   assert.deepEqual(log().map((e) => e[3]), [con.id, fs.id]);
   PL.setBlockDone(d, MON, blocks()[0], true);
@@ -238,9 +238,9 @@ test("a class can have a name and a length; it's an hour and a half unless you s
 test("any session can be set to a length; Conditioning follows its routine until you do", () => {
   const d = sample();
   const c = PL.addSession(d, MON, "conditioning");
-  assert.equal(PL.defaultMinutes(d, "conditioning", c.routineId), 40);
+  assert.equal(PL.defaultMinutes(d, "conditioning", c.routineId), 45);   // 40, to the nearest 15
   PL.setSession(d, MON, c.id, { routineId: "r2" });
-  assert.equal(only(d, MON).minutes, 20);                         // follows the routine
+  assert.equal(only(d, MON).minutes, 15);                         // follows the routine: 20 → 15
   PL.setSession(d, MON, c.id, { minutes: "35" });
   assert.equal(only(d, MON).minutes, 35);
   PL.setSession(d, MON, c.id, { routineId: "r1" });
@@ -310,4 +310,13 @@ test("weight notes show up as last time's value on a later day", () => {
   PL.addSession(d, day(2), "conditioning");
   const squat = only(d, day(2)).items.find((i) => i.key === "r1-a");
   assert.deepEqual(squat.last, { date: MON, value: "40 kg" });
+});
+
+test("usual lengths are 15-minute steps: Foundations 15, a routine's time to the nearest 15", () => {
+  const d = sample();
+  assert.equal(PL.defaultMinutes(d, "foundations"), 15);
+  [[50, 45], [20, 15], [53, 60], [5, 15], [90, 90]].forEach(([mins, usual]) => {
+    d.routines[0].minutes = mins;
+    assert.equal(PL.defaultMinutes(d, "conditioning", "r1"), usual, mins + " minutes");
+  });
 });

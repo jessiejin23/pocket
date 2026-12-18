@@ -23,7 +23,10 @@ Pocket.store = (function () {
     // done only when marked done, and data.perspective holds the baselines.
     2: function (d) { return toV3(d); },
     // Version 4: the Perspective baselines and breakdown, corrected.
-    3: function (d) { return toV4(d); }
+    3: function (d) { return toV4(d); },
+    // Version 5: times in 15-minute steps (Foundations 15, routines to the
+    // nearest 15), so done sessions' logged time is worked out again.
+    4: function (d) { return toV5(d); }
   };
 
   // ---------- version 2 → 3 ----------
@@ -70,6 +73,20 @@ Pocket.store = (function () {
     if (p.danceBaseline === FIRST_BASELINES.dance) p.danceBaseline = BASELINES.dance;
     if (p.teamBaseline === FIRST_BASELINES.team) p.teamBaseline = BASELINES.team;
     if (p.breakdown) (d.upgradeCheck || (d.upgradeCheck = [])).push({ kind: "perspective", id: "breakdown", text: p.breakdown });
+    return d;
+  }
+
+  // ---------- version 4 → 5 ----------
+
+  // The usual lengths changed, so every done session's time entry is brought
+  // in step with it again. Lengths you picked yourself stay as they are.
+  function toV5(d) {
+    var P = Pocket.planner;
+    if (!P) return d;
+    Object.keys(d.days || {}).forEach(function (date) {
+      var day = d.days[date] || {};
+      (day.sessions || []).forEach(function (s) { if (day.blockDone && day.blockDone[s.id]) P.syncLog(d, date, s.id); });
+    });
     return d;
   }
 
@@ -391,7 +408,7 @@ Pocket.store = (function () {
   return {
     KEY: KEY, MIGRATIONS: MIGRATIONS,
     load: load, begin: begin, save: save, get: get, change: change, quiet: quiet, subscribe: subscribe, notify: notify,
-    persist: persist, migrate: migrate, fresh: fresh, uid: uid, clone: clone, _toV2: toV2, _toV3: toV3, _toV4: toV4,
+    persist: persist, migrate: migrate, fresh: fresh, uid: uid, clone: clone, _toV2: toV2, _toV3: toV3, _toV4: toV4, _toV5: toV5,
     backupFile: backupFile, parseBackup: parseBackup, summarize: summarize,
     restore: restore, reset: reset, backupDue: backupDue,
     problem: function () { return problem; },
